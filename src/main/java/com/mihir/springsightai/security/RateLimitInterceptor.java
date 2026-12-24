@@ -15,11 +15,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Rate limiting interceptor enforcing a limit of 20 requests per hour on AI endpoints.
@@ -28,15 +29,34 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class RateLimitInterceptor implements HandlerInterceptor {
 
     private final ObjectProvider<RedisTemplate<String, Object>> redisTemplateProvider;
     private final ObjectMapper objectMapper;
+    private final Clock clock;
     private static final int MAX_REQUESTS_PER_HOUR = 20;
+    private static final Duration WINDOW_DURATION = Duration.ofHours(1);
+    private static final int CLEANUP_THRESHOLD = 1000;
 
-    // In-memory fallback map (userId -> count)
-    private final Map<Long, AtomicInteger> inMemoryCounts = new ConcurrentHashMap<>();
+    // In-memory fallback map (userId -> immutable fixed-window counter)
+    private final Map<Long, WindowCounter> inMemoryCounts = new ConcurrentHashMap<>();
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public RateLimitInterceptor(ObjectProvider<RedisTemplate<String, Object>> redisTemplateProvider,
+                                ObjectMapper objectMapper) {
+        this(redisTemplateProvider, objectMapper, Clock.systemUTC());
+    }
+
+    RateLimitInterceptor(ObjectProvider<RedisTemplate<String, Object>> redisTemplateProvider,
+                         ObjectMapper objectMapper,
+                         Clock clock) {
+        this.redisTemplateProvider = redisTemplateProvider;
+        this.objectMapper = objectMapper;
+        this.clock = clock;
+    }
+
+    private record WindowCounter(Instant windowStart, int count) {
+    }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -69,8 +89,21 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         }
 
         if (!countedByRedis) {
-            // In-memory counting fallback
-            requestCount = inMemoryCounts.computeIfAbsent(userId, k -> new AtomicInteger(0)).incrementAndGet();
+            // In-memory counting fallback with 1-hour fixed-window reset
+            Instant now = clock.instant();
+            WindowCounter updated = inMemoryCounts.compute(userId, (k, existing) -> {
+                if (existing == null || !now.isBefore(existing.windowStart().plus(WINDOW_DURATION))) {
+                    return new WindowCounter(now, 1);
+                }
+                return new WindowCounter(existing.windowStart(), existing.count() + 1);
+            });
+            requestCount = updated.count();
+
+            if (inMemoryCounts.size() > CLEANUP_THRESHOLD) {
+                inMemoryCounts.entrySet().removeIf(
+                        entry -> !now.isBefore(entry.getValue().windowStart().plus(WINDOW_DURATION))
+                );
+            }
         }
 
         if (requestCount > MAX_REQUESTS_PER_HOUR) {

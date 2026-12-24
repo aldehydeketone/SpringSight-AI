@@ -58,8 +58,15 @@ public class LogFileService {
             throw new InvalidFileTypeException("Uploaded file must not be empty");
         }
 
-        // 2. Extract and validate file extension
-        String originalFileName = file.getOriginalFilename();
+        // 2. Extract and sanitize filename + validate extension
+        String rawOriginalFileName = file.getOriginalFilename();
+        if (rawOriginalFileName == null || rawOriginalFileName.isBlank()) {
+            throw new InvalidFileTypeException("Uploaded file must have a valid filename");
+        }
+        if (rawOriginalFileName.contains("..") || rawOriginalFileName.contains("/") || rawOriginalFileName.contains("\\")) {
+            throw new InvalidFileTypeException("Invalid filename: path traversal is not allowed");
+        }
+        String originalFileName = Paths.get(rawOriginalFileName).getFileName().toString();
         String extension = getFileExtension(originalFileName);
 
         if (!ALLOWED_EXTENSIONS.contains(extension.toLowerCase())) {
@@ -75,8 +82,11 @@ public class LogFileService {
         Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
         Files.createDirectories(uploadPath);
 
-        // 5. Write the file to disk
-        Path targetPath = uploadPath.resolve(storedFileName);
+        // 5. Write the file to disk (guard against path traversal)
+        Path targetPath = uploadPath.resolve(storedFileName).normalize();
+        if (!targetPath.startsWith(uploadPath)) {
+            throw new InvalidFileTypeException("Invalid filename: target path escapes upload directory");
+        }
         Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
         log.info("[LogFileService] File saved to disk: {}", targetPath);
 

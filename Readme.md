@@ -1,256 +1,212 @@
 # 🚀 SpringSight AI
 
-### AI-Powered Spring Boot Production Log Analyzer
+<p align="center">
+  <img src="https://img.shields.io/badge/Spring%20Boot-3.5+-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot" />
+  <img src="https://img.shields.io/badge/Java-17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17" />
+  <img src="https://img.shields.io/badge/Google%20Gemini-2.5%20Flash-8E75C2?style=for-the-badge&logo=google&logoColor=white" alt="Gemini AI" />
+  <img src="https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis" />
+  <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL" />
+  <img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="License" />
+</p>
 
-SpringSight AI is an intelligent log analysis platform built specifically for Java Backend Developers and Spring Boot Developers.
+<h3 align="center">
+  ⚡ Production-Grade Spring Boot Log Diagnostic &amp; AI Root-Cause Analysis Platform
+</h3>
 
-The platform helps developers upload Spring Boot application logs, automatically classify common framework errors, identify root causes, and generate AI-powered debugging suggestions.
-
-Instead of manually reading thousands of log lines, developers can quickly understand what went wrong and how to fix it.
+<p align="center">
+  <b>SpringSight AI</b> is an intelligent diagnostic engine built specifically for Spring Boot and Java backend engineers. It eliminates the frustration of manually scanning thousands of raw production log lines by combining deterministic framework classification with cutting-edge Gemini LLM insights.
+</p>
 
 ---
 
-## 🎯 Problem Statement
+## 🏛️ System Architecture
 
-Debugging Spring Boot applications can be frustrating.
+> Designed in accordance with [**Archify**](https://github.com/tt-a1i/archify) visual architecture standards.
 
-Developers often spend hours investigating:
+<p align="center">
+  <a href="docs/architecture.html">
+    <img src="docs/architecture.svg" alt="SpringSight AI System Architecture (Archify)" width="100%" />
+  </a>
+</p>
+<p align="center">
+  <sub>👉 <i>Click the diagram or open <a href="docs/architecture.html"><code>docs/architecture.html</code></a> for the standalone vector viewer.</i></sub>
+</p>
 
-* Bean Creation Failures
-* Dependency Injection Issues
-* Hibernate Exceptions
-* JPA Errors
-* JWT Authentication Problems
-* Security Misconfigurations
-* Application Startup Failures
+---
 
-SpringSight AI automates this process through rule-based classification and AI-powered analysis.
+## 🎯 The Problem
 
-----
+Debugging distributed Spring Boot microservices and monolithic applications in production is tedious and expensive:
+
+* 🔍 **Complex Stacktraces:** Startup failures like `BeanCreationException` or circular dependencies span hundreds of irrelevant lines.
+* 🛑 **Database & ORM Roadblocks:** Subtle Hibernate dialect mismatches, transaction rollbacks, and N+1 query exceptions are hard to isolate.
+* 🔐 **Security Friction:** JWT signature failures, filter chain misconfigurations, and silent CORS / 403 blocks.
+* 💸 **LLM Token Inefficiency:** Dumping entire production log files directly into an LLM wastes API tokens and exposes sensitive environment credentials.
+
+---
+
+## 💡 The SpringSight AI Solution
+
+SpringSight AI uses a **two-tier diagnostic pipeline**:
+
+1. **Deterministic Rule-Based Ingestion:**
+   - Validates multi-part log streams (up to 10MB).
+   - Validates log-file type and size, then stores the upload under the configured directory.
+   - Extracts exact metrics (`INFO`, `WARN`, `ERROR` frequency counters).
+   - Instantly categorizes known Spring exceptions via pattern matching.
+
+2. **AI-Powered Root Cause Diagnostics (Gemini 2.5 Flash):**
+   - Receives only isolated stacktrace context, framework metadata, and relevant error sections.
+   - Generates an evidence-based root-cause summary, plain-English impact, and actionable remediation suggestions.
+   - Outputs downloadable, developer-ready PDF reports.
+
+---
 
 ## ✨ Key Features
 
-### 🔐 Authentication
-
-* User Registration
-* User Login
-* JWT Authentication
-* BCrypt Password Encryption
-
-### 📂 Log Upload
-
-* Upload Spring Boot `.log` files
-* File Type Validation
-* File Size Validation
-
-### 📊 Log Parsing Engine
-
-Automatically extracts:
-
-* INFO Count
-* WARN Count
-* ERROR Count
-
-### 🧠 Rule-Based Error Classification
-
-Detects common Spring Boot exceptions:
-
-* BeanCreationException
-* NoSuchBeanDefinitionException
-* HibernateException
-* SQLSyntaxErrorException
-* JWTException
-* AccessDeniedException
-* NullPointerException
-* OutOfMemoryError
-* PortInUseException
-
-### 🤖 AI Root Cause Analysis
-
-Powered by Gemini AI.
-
-Generates:
-
-* Root Cause
-* Explanation
-* Suggested Fix
-* Debugging Steps
-
-### 📈 Dashboard
-
-* Error Statistics
-* Severity Distribution
-* Upload History
-* Category Breakdown
+| Capability | Description |
+| :--- | :--- |
+| 🔐 **Stateless Security** | Robust User registration & login with Stateless JWT and BCrypt encrypted credentials. |
+| ⚡ **Multi-Tier Redis Caching** | **Dashboard Summary Cache:** 10m TTL (auto-evicted on upload/delete).<br>**AI Analysis Cache:** 24h TTL indexed by `logFileId` to eliminate redundant Gemini API calls. |
+| 🛡️ **API Rate Limiting** | Fixed one-hour request window (20 requests/hour per user) on `/api/ai/**`; Redis counters use an in-memory fallback when Redis is unavailable. |
+| 📑 **Dynamic PDF Export** | Integrated OpenPDF generator allowing developers to download clean, offline bug diagnostic reports. |
+| 📊 **Interactive Analytics** | Real-time dashboards visualizing severity distributions, historical trends, and error categorization. |
+| ✉️ **Notification Dispatch** | Email delivery through the Resend HTTP API, configured with environment variables. |
 
 ---
 
-## 🏗️ Architecture
+## 🛠️ Tech Stack & Dependencies
 
-```text
-React Frontend
-        │
-        ▼
-Spring Boot REST API
-        │
-        ▼
-Authentication Module
-        │
-        ▼
-Log Upload Module
-        │
-        ▼
-Log Parsing Engine
-        │
-        ▼
-Classification Engine
-        │
-        ▼
-AI Analysis Service
-        │
-        ▼
-MySQL Database
-```
+### **Core Backend**
+* **Language & Framework:** Java 17 | Spring Boot 3.5.x
+* **Security & Auth:** Spring Security (Stateless JWT via `jjwt` 0.12.6)
+* **Data Access:** Spring Data JPA | Hibernate ORM
+* **Reactive Client:** Spring WebFlux (`WebClient`) for non-blocking Gemini API calls
+* **Document Engine:** OpenPDF 2.0.3
+* **API Documentation:** SpringDoc OpenAPI 3 / Swagger UI (`/swagger-ui.html`)
+
+### **Data & Performance**
+* **Primary Database:** MySQL 8.0 (Persistent source of truth)
+* **In-Memory Cache & Limiter:** Redis 7 (Spring Data Redis & Cache abstraction)
+* **Testing:** H2 In-Memory Database & Spring Security Test Suite
 
 ---
 
-### ⚡ Redis Caching & Performance
-* **Dashboard Summary Cache**: 10-minute TTL, evicts automatically on log upload, report creation, or deletion.
-* **AI Analysis Cache**: 24-hour TTL, caches AI root-cause DTOs indexed by `logFileId` to eliminate duplicate Gemini API calls.
-* **API Rate Limiting**: 20 requests/hour per user on `/api/ai/**` endpoints via Redis counter window with structured JSON HTTP 429 response.
-
----
-
-## 🛠️ Tech Stack
-
-### Backend
-
-* Java 17
-* Spring Boot 3
-* Spring Security (Stateless JWT)
-* Spring Data JPA & Hibernate
-* Spring Data Redis (Spring Cache Abstraction)
-* Maven
-
-### Cache & Database
-
-* Redis 7 (In-Memory Caching & Rate Limiting)
-* MySQL (Persistent Source of Truth)
-
-### Frontend
-
-* React + Vite + TypeScript
-* Tailwind CSS + Framer Motion
-* Shadcn UI + Duotone Phosphor Icons
-
-### AI
-
-* Google Gemini API (2.5 Flash)
-
-### DevOps
-
-* Docker & Docker Compose
-
----
-
-## 📦 Project Structure
+## 📂 Project Structure
 
 ```text
 SpringSight-AI
-│
-├── docs
-│   ├── PRD
-│   ├── Architecture
+├── docs/
+│   ├── architecture.svg          # Archify-compliant vector architecture diagram
+│   ├── architecture.html         # Interactive standalone diagram viewer
 │   └── MVP Technical Specification
-│
-├── src
-│   ├── auth
-│   ├── security
-│   ├── log
-│   ├── classification
-│   ├── ai
-│   └── dashboard
-│
+├── src/
+│   ├── main/
+│   │   ├── java/com/mihir/
+│   │   │   ├── auth/             # User auth, registration & JWT controllers
+│   │   │   ├── security/         # SecurityFilterChain & JWT Auth Filter
+│   │   │   ├── log/              # Ingestion, validation & parsing engine
+│   │   │   ├── classification/   # Deterministic Spring error rules
+│   │   │   ├── ai/               # Gemini 2.5 Flash client & prompt templates
+│   │   │   ├── cache/            # Redis configuration & rate limiting filters
+│   │   │   └── dashboard/        # Metrics aggregation & reporting
+│   │   └── resources/
+│   │       └── application.properties
+│   └── test/
 ├── pom.xml
 └── README.md
 ```
 
 ---
 
-## 🚦 Development Roadmap
+## 🚀 Quick Start Guide
 
-### Phase 1
+### 1️⃣ Prerequisites
+* **Java 17+** installed & configured on your PATH (`java -version`)
+* **Maven 3.9+** (or use the included `./mvnw`)
+* **MySQL 8.0+** running locally or in Docker
+* **Redis 7+** running locally on port 6379
+* **Google Gemini API Key** ([Get one from Google AI Studio](https://aistudio.google.com/))
 
-✅ JWT Authentication
+### 2️⃣ Clone the Repository
+```bash
+git clone https://github.com/aldehydeketone/SpringSight-AI.git
+cd SpringSight-AI
+```
 
-### Phase 2
+### 3️⃣ Configure Environment Variables
+You can create an `.env` file or export the following variables in your terminal:
 
-⬜ Log Upload System
+```bash
+# Database Configuration
+export SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/springsight_ai?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+export SPRING_DATASOURCE_USERNAME="root"
+export SPRING_DATASOURCE_PASSWORD="your_mysql_password"
 
-### Phase 3
+# Redis Configuration
+export SPRING_DATA_REDIS_HOST="localhost"
+export SPRING_DATA_REDIS_PORT=6379
 
-⬜ Log Parsing Engine
+# JWT Security
+export JWT_SECRET="your_very_secure_and_long_jwt_secret_key_at_least_256_bits"
 
-### Phase 4
+# Google Gemini AI Key
+export GEMINI_API_KEY="AIzaSyYourGeminiApiKeyHere"
+```
 
-⬜ Classification Engine
+### 4️⃣ Build and Run
+```bash
+# Build the application
+./mvnw clean package -DskipTests
 
-### Phase 5
+# Run the Spring Boot application
+./mvnw spring-boot:run
+```
 
-⬜ Dashboard
-
-### Phase 6
-
-⬜ AI Analysis Layer
+Once started, the backend will be available at **`http://localhost:8080`**.
+Interactive Swagger documentation is accessible at **`http://localhost:8080/swagger-ui.html`**.
 
 ---
 
-## 🔥 Engineering Highlights
+## 🧠 Supported Exception Classifications
 
-Unlike generic AI log analyzers, SpringSight AI:
+SpringSight AI deterministically detects and tags the following common framework exceptions prior to AI enhancement:
 
-* Focuses specifically on Spring Boot applications
-* Uses rule-based classification before AI analysis
-* Minimizes AI calls through deterministic detection
-* Never sends complete raw logs to AI
-* Provides structured debugging recommendations
+* 🔴 `BeanCreationException` & `NoSuchBeanDefinitionException`
+* 🟠 `HibernateException` & `SQLSyntaxErrorException`
+* 🟡 `JWTException` & `ExpiredJwtException`
+* 🟣 `AccessDeniedException` & Security Filter Chain blocks
+* 🔵 `PortInUseException` & WebServer initialization errors
+* ⚪ `NullPointerException` & `OutOfMemoryError`
 
 ---
 
-## 📚 Learning Goals
+## 📈 Development Roadmap
 
-This project demonstrates:
-
-* Spring Security
-* JWT Authentication
-* Spring Data JPA
-* File Processing
-* System Design
-* AI Integration
-* REST API Development
-* Backend Architecture
-* Production-Style Development Workflow
+- [x] **Phase 1:** Stateless JWT Authentication & User Management
+- [x] **Phase 2:** Log Upload & Multi-part File Validation
+- [x] **Phase 3:** High-Performance Regex Parsing Engine
+- [x] **Phase 4:** Deterministic Spring Error Classifier
+- [x] **Phase 5:** Redis 7 Caching Layer & Sliding-Window Rate Limiting
+- [x] **Phase 6:** Gemini 2.5 Flash Root-Cause Diagnostics & OpenPDF Exporter
+- [x] **Phase 7:** React + Vite Dashboard Integration
+- [x] **Phase 8:** Exception-chain reconstruction and verified evidence
+- [x] **Phase 9:** Gemini-backed support chatbot
 
 ---
 
 ## 👨‍💻 Author
 
-**Mihir Singh**
-
-Java Backend Developer | Spring Boot Enthusiast
-
----
-
-## ⭐ Future Enhancements
-
-* Elasticsearch Integration
-* Kibana Integration
-* RAG-Based Error Knowledge Base
-* Docker Log Monitoring
-* Kubernetes Log Support
-* Multi-Project Analysis
-* Team Collaboration Features
+**Mihir Singh**<br>
+Java Backend Developer | Spring Boot & Distributed Systems Enthusiast<br>
+* GitHub: [@aldehydeketone](https://github.com/aldehydeketone)
 
 ---
 
-### "Debug smarter, not harder."
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+<p align="center">
+  <sub>"Debug smarter, not harder." 🚀</sub>
+</p>

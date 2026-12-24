@@ -1,0 +1,65 @@
+2026-12-24 10:14:02.114 INFO  [main] c.e.orders.OrderServiceApplication - Starting OrderServiceApplication v1.4.2 using Java 17.0.12 with PID 18420 (/app/order-service.jar started by app in /app)
+2026-12-24 10:14:02.119 INFO  [main] c.e.orders.OrderServiceApplication - The following 1 profile is active: "prod"
+2026-12-24 10:14:05.301 INFO  [main] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-24 10:14:05.864 INFO  [main] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 548 ms. Found 8 JPA repository interfaces.
+2026-12-24 10:14:07.222 INFO  [main] o.s.b.w.embedded.tomcat.TomcatWebServer - Tomcat initialized with port 8080 (http)
+2026-12-24 10:14:07.241 INFO  [main] o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-12-24 10:14:08.019 INFO  [main] o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8080 (http) with context path '/api'
+2026-12-24 10:14:08.104 INFO  [main] c.e.orders.OrderServiceApplication - Started OrderServiceApplication in 6.381 seconds (process running for 7.024)
+2026-12-24 10:14:12.507 INFO  [http-nio-8080-exec-1] c.e.orders.web.OrderController - Request received: GET /api/orders/ORD-1042
+2026-12-24 10:14:12.524 INFO  [http-nio-8080-exec-1] c.e.orders.service.OrderService - Loading order ORD-1042 for account 7821
+2026-12-24 10:14:12.571 INFO  [http-nio-8080-exec-1] c.e.orders.web.OrderController - Request completed: GET /api/orders/ORD-1042 status=200 durationMs=64
+2026-12-24 10:15:01.008 WARN  [http-nio-8080-exec-3] c.e.orders.config.LegacyConfig - Property 'orders.legacy-mode' is deprecated and will be removed in a future release.
+2026-12-24 10:15:01.009 WARN  [http-nio-8080-exec-3] c.e.orders.config.LegacyConfig - Set 'orders.compatibility-mode=false' after migrating existing integrations.
+2026-12-24 10:16:20.113 INFO  [http-nio-8080-exec-5] c.e.orders.web.OrderController - Request received: POST /api/orders
+2026-12-24 10:16:20.130 INFO  [http-nio-8080-exec-5] c.e.orders.service.OrderService - Creating order for account 7821 with 2 items
+2026-12-24 10:16:20.194 INFO  [http-nio-8080-exec-5] c.e.orders.web.OrderController - Request completed: POST /api/orders status=201 durationMs=81
+2026-12-24 10:17:44.821 INFO  [http-nio-8080-exec-7] c.e.orders.web.OrderController - Request received: GET /api/orders/ORD-1051
+2026-12-24 10:17:44.830 INFO  [http-nio-8080-exec-7] c.e.orders.service.OrderService - Loading order ORD-1051 for account 7821
+2026-12-24 10:17:45.014 ERROR [http-nio-8080-exec-7] c.e.orders.service.OrderService - Failed to load order ORD-1051 because the database connection was unavailable
+org.springframework.dao.DataAccessResourceFailureException: Unable to acquire JDBC Connection
+	at org.springframework.orm.jpa.vendor.HibernateJpaDialect.convertHibernateAccessException(HibernateJpaDialect.java:277)
+	at org.springframework.orm.jpa.vendor.HibernateJpaDialect.translateExceptionIfPossible(HibernateJpaDialect.java:241)
+	at org.springframework.orm.jpa.AbstractEntityManagerFactoryBean.translateExceptionIfPossible(AbstractEntityManagerFactoryBean.java:550)
+	at org.springframework.dao.support.ChainedPersistenceExceptionTranslator.translateExceptionIfPossible(ChainedPersistenceExceptionTranslator.java:61)
+	at org.springframework.dao.support.DataAccessUtils.translateIfNecessary(DataAccessUtils.java:343)
+	at org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:160)
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184)
+	at c.e.orders.service.OrderService.findById(OrderService.java:87)
+	at c.e.orders.web.OrderController.getOrder(OrderController.java:54)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+Caused by: com.zaxxer.hikari.pool.HikariPool$PoolInitializationException: Failed to initialize pool: Communications link failure
+	at com.zaxxer.hikari.pool.HikariPool.throwPoolInitializationException(HikariPool.java:584)
+	at com.zaxxer.hikari.pool.HikariPool.checkFailFast(HikariPool.java:571)
+	at com.zaxxer.hikari.pool.HikariPool.<init>(HikariPool.java:98)
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:112)
+	at org.hibernate.engine.jdbc.connections.internal.DatasourceConnectionProviderImpl.getConnection(DatasourceConnectionProviderImpl.java:122)
+	at org.hibernate.internal.NonContextualJdbcConnectionAccess.obtainConnection(NonContextualJdbcConnectionAccess.java:46)
+Caused by: com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
+	at com.mysql.cj.jdbc.exceptions.SQLError.createCommunicationsException(SQLError.java:174)
+	at com.mysql.cj.jdbc.exceptions.SQLExceptionsMapping.translateException(SQLExceptionsMapping.java:64)
+	at com.mysql.cj.jdbc.ConnectionImpl.createNewIO(ConnectionImpl.java:825)
+	at com.mysql.cj.jdbc.ConnectionImpl.<init>(ConnectionImpl.java:446)
+	at com.zaxxer.hikari.pool.PoolBase.newConnection(PoolBase.java:367)
+Caused by: java.net.SocketTimeoutException: Connect timed out
+	at java.base/sun.nio.ch.NioSocketImpl.timedFinishConnect(NioSocketImpl.java:551)
+	at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:602)
+	at java.base/java.net.SocksSocketImpl.connect(SocksSocketImpl.java:327)
+	at java.base/java.net.Socket.connect(Socket.java:633)
+	at com.mysql.cj.protocol.StandardSocketFactory.connect(StandardSocketFactory.java:153)
+	... 12 common frames omitted
+2026-12-24 10:17:45.025 ERROR [http-nio-8080-exec-7] c.e.orders.web.ApiExceptionHandler - Returning HTTP 503 for GET /api/orders/ORD-1051 requestId=req-9f41c2
+2026-12-24 10:17:45.026 INFO  [http-nio-8080-exec-7] c.e.orders.web.OrderController - Request completed: GET /api/orders/ORD-1051 status=503 durationMs=205
+2026-12-24 10:18:02.004 WARN  [http-nio-8080-exec-2] c.e.orders.health.DatabaseHealthIndicator - Database health check failed: connection acquisition timed out after 3000 ms
+2026-12-24 10:18:05.211 INFO  [http-nio-8080-exec-8] c.e.orders.web.OrderController - Request received: GET /api/health
+2026-12-24 10:18:05.220 INFO  [http-nio-8080-exec-8] c.e.orders.web.OrderController - Request completed: GET /api/health status=200 durationMs=9
+2026-12-24 10:18:20.493 INFO  [scheduling-1] c.e.orders.jobs.ConnectionRecoveryJob - Database reconnect attempt 1 of 3
+2026-12-24 10:18:21.006 WARN  [scheduling-1] c.z.hikari.pool.HikariPool - Connection attempt failed; retrying after backoff=2000ms
+2026-12-24 10:18:23.144 INFO  [scheduling-1] c.e.orders.jobs.ConnectionRecoveryJob - Database reconnect attempt 2 of 3
+2026-12-24 10:18:23.720 INFO  [scheduling-1] c.e.orders.jobs.ConnectionRecoveryJob - Database connection restored
+2026-12-24 10:18:23.724 INFO  [scheduling-1] c.e.orders.health.DatabaseHealthIndicator - Database health check recovered
+2026-12-24 10:18:24.108 INFO  [http-nio-8080-exec-4] c.e.orders.web.OrderController - Request received: GET /api/orders/ORD-1051
+2026-12-24 10:18:24.151 INFO  [http-nio-8080-exec-4] c.e.orders.web.OrderController - Request completed: GET /api/orders/ORD-1051 status=200 durationMs=43
+2026-12-24 10:18:30.002 INFO  [main] c.e.orders.OrderServiceApplication - Graceful shutdown initiated
+2026-12-24 10:18:30.207 INFO  [main] o.s.b.w.embedded.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-24 10:18:30.231 INFO  [main] o.s.b.w.embedded.tomcat.GracefulShutdown - Graceful shutdown complete

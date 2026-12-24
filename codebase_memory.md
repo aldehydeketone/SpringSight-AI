@@ -147,7 +147,8 @@ Centralized logging utilizing SLF4J and Lombok `@Slf4j` annotations.
   * **API & UI**: `AiAnalysisResponse` includes additive `verifiedEvidence` (`VerifiedEvidence` DTO). `AnalysisReport` DB schema is unchanged. `frontend/src/components/ui/ai-recommendation-panel.tsx` renders an additive "Verified Evidence" section showing the completeness label badge (`Fully parsed` / `Partially parsed — log may be incomplete` / `Could not parse exception structure`), root exception type, `file:line` locations, and secondary suppressed exceptions.
 * **Prompt Construction**: Merges exception class name, rule-based severity, and a limited sliding window of surrounding log context lines (up to 15 lines) into a system instruction context.
 * **Fallback Rules**: If Gemini is offline, returns a default report using the pre-classified rule output.
-* **Chat Restriction**: The assistant chat endpoint has system prompts that restrict responses to Java programming, Spring Boot dependencies, Hibernate anomalies, and log auditing.
+* **Support Chat (SpringSight 2.0 update)**: The floating assistant no longer uses the frontend's static keyword/category canned replies. `frontend/src/services/ai.service.ts` posts to authenticated `POST /api/ai/chat`; `AiController` delegates to `ChatAssistantService`, which builds a concise technical-support prompt and reuses `GeminiService.generateContent`. The UI sends up to 10 recent turns; `ChatAssistantRequest` validates the current message and each turn at 2,000 characters and allows only `user` / `assistant` roles. The `/api/ai/**` rate-limit interceptor also covers chat. `FloatingAIButton` displays a readable fallback if the API request fails. `chat-messages.tsx` preserves conversation state across send/receive updates.
+* **Chat prompt behavior**: Answer directly in the user's language, stay practical and concise, distinguish warnings from errors, avoid unsupported health claims, and ask for missing evidence rather than generating a generic checklist.
 
 ---
 
@@ -191,6 +192,14 @@ Centralized logging utilizing SLF4J and Lombok `@Slf4j` annotations.
 * **Phase 6: Report Persistence**: Created SQL migrations for caching AI reports.
 * **Phase 7: PDF Export**: Implemented document styling and down-stream file export.
 * **Phase 8: Exception Chain Reconstruction (Phases 0–8 Blueprint)**: Added `LogAnalysisServiceTest` baseline, plain Java exception-chain POJOs (`log/model/`), additive regex patterns in `LogPatternUtil`, stateless `ExceptionChainParser` (16-case matrix), `ParsedLog.rawExceptionBlock` capture, `LogAiContextBuilder` & `PromptBuilder` structured sections, strict `File.java:line` + exception-type hallucination validation in `GeminiService`, `VerifiedEvidence` on `AiAnalysisResponse`, and the "Verified Evidence" frontend panel section.
+* **Phase 9: Support Chat quality**: Commit `3a49ad0` fixed chat message-state preservation; commit `172814e` replaced canned frontend answers with the authenticated Gemini-backed `/api/ai/chat` flow, bounded conversation history, prompt guidance, and a user-facing network fallback. Both commits were pushed to `main`; on 2026-12-24, Vercel showed the frontend deployment Ready and Render showed the backend deployment Live. The chat was exercised in Chrome with two technical questions and returned on-topic Gemini answers.
+* **Sample learning log**: `samples/spring-boot-sample.log` is a synthetic practice fixture (not SpringSight production telemetry). On 2026-12-24 it was uploaded through the live app; the report identified a transient JDBC connection timeout, an HTTP 503, and later reconnect/recovery. The UI showed 34 parsed events and 2 errors. It displayed 6 warnings while the fixture contains 4 explicit `WARN`-level headers; treat that as a parser/report count discrepancy to investigate, not an authoritative count.
+* **Verified project issues (interview examples)**:
+  * Render rejected the JDBC `sslMode` value when an extra trailing period produced `VERIFY_IDENTITY.`. Removing the punctuation to use the valid `VERIFY_IDENTITY` value allowed the backend to initialize the Hikari pool, JPA, and Tomcat. This was a configuration/deployment error, distinct from a database outage.
+  * The support chatbot initially returned generic keyword-based canned replies. It now calls the Gemini-backed Spring Boot endpoint; a separate frontend state bug that cleared prior messages was fixed as well. Production chat was checked with technical questions after deployment.
+  * Render's SMTP port restrictions made direct SMTP delivery unreliable; the project moved email sending to Resend's HTTP API and added the required User-Agent header.
+  * Redis being unavailable caused rate limiting/caching reliability concerns. Rate limiting now falls back to an in-memory implementation when Redis cannot be reached; production logs showed that fallback activating. This protects availability but the in-memory counters are per-instance and do not provide cross-instance coordination.
+  * Do not present `samples/spring-boot-sample.log` as a real incident: it is a generated teaching fixture, and its displayed warning count should be reconciled with the explicit WARN entries before using those metrics as evidence.
 
 ---
 
@@ -223,6 +232,19 @@ Client requests GET /api/logs/{id}/analysis ➔ Invokes AI Service
 AI Service builds prompt ➔ Google Gemini evaluates context
     ↓
 AnalysisReport persisted ➔ Returns Analysis DTO response ➔ UI renders details
+```
+
+### 12.3 Support Chat Flow
+```
+FloatingAIButton / ChatMessages (recent turns, max 10)
+    ↓
+AiService.askAssistant() ➔ POST /api/ai/chat with JWT
+    ↓
+AiController ➔ validates ChatAssistantRequest ➔ ChatAssistantService builds prompt
+    ↓
+GeminiService.generateContent() ➔ Gemini 2.5 Flash
+    ↓
+ChatAssistantResponse.reply ➔ rendered in the chat; network failures show a short fallback
 ```
 
 ---

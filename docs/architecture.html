@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SpringSight AI - Interactive Architecture Diagram</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card-bg: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    header {
+      width: 100%;
+      max-width: 1200px;
+      padding: 24px 20px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-sizing: border-box;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      padding: 10px 20px 40px;
+      box-sizing: border-box;
+    }
+    .diagram-wrapper {
+      position: relative;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      overflow: hidden;
+    }
+    .toolbar {
+      display: flex;
+      gap: 12px;
+      padding: 12px 20px;
+      background: #1e293b80;
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+    }
+    .btn {
+      background: #334155;
+      color: #fff;
+      border: 1px solid #475569;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      transition: background 0.2s;
+    }
+    .btn:hover {
+      background: #475569;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <span class="badge">Archify Interactive Specification</span>
+      <h1 style="margin: 8px 0 4px; font-size: 24px;">SpringSight AI Architecture</h1>
+      <p style="margin: 0; color: var(--text-muted); font-size: 14px;">Interactive system topology, cache layers & AI orchestration pipelines.</p>
+    </div>
+    <div>
+      <a href="https://github.com/aldehydeketone/SpringSight-AI" target="_blank" style="text-decoration: none;">
+        <button class="btn" style="background:#2563eb; border-color:#3b82f6;">GitHub Repository</button>
+      </a>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="diagram-wrapper">
+      <div class="toolbar">
+        <span style="font-size: 13px; color: #94a3b8;">Format: <strong>Vector SVG</strong></span>
+        <span style="color: #475569;">|</span>
+        <span style="font-size: 13px; color: #94a3b8;">Renderer: <strong>Archify Standard Layout</strong></span>
+      </div>
+      <object type="image/svg+xml" data="architecture.svg" style="width:100%; min-height: 600px;">
+        Your browser does not support SVG viewing.
+      </object>
+    </div>
+  </div>
+</body>
+</html>
