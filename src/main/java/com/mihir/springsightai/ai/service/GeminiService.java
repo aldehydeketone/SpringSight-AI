@@ -4,8 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mihir.springsightai.ai.dto.AiAnalysisRequest;
 import com.mihir.springsightai.ai.dto.AiAnalysisResponse;
+import com.mihir.springsightai.ai.dto.VerifiedEvidence;
 import com.mihir.springsightai.auth.entity.User;
 import com.mihir.springsightai.log.entity.LogFile;
+import com.mihir.springsightai.log.model.ChainCompletenessStatus;
+import com.mihir.springsightai.log.model.ExceptionChain;
+import com.mihir.springsightai.log.model.ParsedException;
+import com.mihir.springsightai.log.model.StackFrame;
 import com.mihir.springsightai.log.repository.LogFileRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,17 +54,13 @@ public class GeminiService {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
     private static final int MAX_RETRIES = 3;
     private static final long[] RETRY_DELAYS_SECONDS = {2L, 4L, 8L};
-    private static final Pattern TECHNICAL_REFERENCE_PATTERN = Pattern.compile(
-            "\\b(?:[a-z_][\\w$]*\\.)+[A-Z][\\w$]*(?:Exception|Error|Service|Repository|Controller|Manager|Config|Builder|Client|Factory|Template)?\\b" +
-                    "|\\b[A-Za-z_][\\w$]*\\.[A-Za-z_][\\w$]*\\(\\)" +
-                    "|\\b[A-Z][A-Za-z0-9_]*Exception\\b" +
-                    "|\\b[A-Z][A-Za-z0-9_]*Error\\b" +
-                    "|\\b[A-Z][A-Za-z0-9_]*Service\\b" +
-                    "|\\b[A-Z][A-Za-z0-9_]*Repository\\b" +
-                    "|\\b[A-Z][A-Za-z0-9_]*Controller\\b" +
-                    "|\\b[A-Z][A-Za-z0-9_]*Bean\\b" +
-                    "|:\\d+"
+    private static final Pattern FILE_LINE_CLAIM_PATTERN = Pattern.compile(
+            "([A-Za-z_$][\\w$]*\\.java):(\\d+)"
     );
+    private static final Pattern EXCEPTION_TYPE_CLAIM_PATTERN = Pattern.compile(
+            "\\b(?:[a-z_][\\w$]*\\.)+[A-Z][\\w$]*(?:Exception|Error)\\b|\\b[A-Z][A-Za-z0-9_]*(?:Exception|Error)\\b"
+    );
+    private static final String UNVERIFIED_REPLACEMENT = "[unverified reference removed]";
 
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
@@ -125,12 +126,14 @@ public class GeminiService {
 
         // Build prompt — enriched path when logFileId is available, summary path otherwise
         String prompt;
+        List<ExceptionChain> exceptionChains = List.of();
         Long resolvedLogFileId = resolveLogFileId(request);
         boolean contextEnabled = contextBuilder != null && resolvedLogFileId != null;
         log.info("[GeminiService] AI Context Builder: {}", contextEnabled ? "ENABLED" : "FALLBACK");
         if (contextEnabled) {
             log.info("[GeminiService] Resolved logFileId={} — building enriched AI context", resolvedLogFileId);
             LogAiContext context = contextBuilder.build(resolvedLogFileId);
+            exceptionChains = context.exceptionChains() != null ? context.exceptionChains() : List.of();
             int parsedLogCount = context.errorLogLines().size() + context.warnLogLines().size();
             log.info("[GeminiService] Parsed Logs Used: {}", parsedLogCount);
             log.info("[GeminiService] ERROR count: {}", context.errorLogLines().size());
@@ -171,7 +174,7 @@ public class GeminiService {
         try {
             AiAnalysisResponse response = objectMapper.readValue(cleanedJson, AiAnalysisResponse.class);
             normalizeResponse(response);
-            ValidationResult validationResult = validateAndSanitizeResponse(response, prompt);
+            ValidationResult validationResult = validateAndSanitizeResponse(response, prompt, exceptionChains);
             log.info("[GeminiService] Hallucination Validation: {}",
                     validationResult.hallucinated() ? "FAILED" : "PASSED");
             if (validationResult.hallucinated()) {
@@ -180,6 +183,7 @@ public class GeminiService {
             if (validationResult.hallucinated()) {
                 response = validationResult.sanitizedResponse();
             }
+            response.setVerifiedEvidence(buildVerifiedEvidence(exceptionChains));
             log.info("[GeminiService] Root cause analysis completed. Severity={}, Confidence={}",
                     response.getSeverity(), response.getConfidence());
             return response;
@@ -313,41 +317,41 @@ public class GeminiService {
         return Optional.ofNullable(user.getId());
     }
 
-    private ValidationResult validateAndSanitizeResponse(AiAnalysisResponse response, String prompt) {
-        Set<String> evidenceItems = extractEvidenceItems(prompt);
-        String evidence = prompt == null ? "" : prompt;
+    ValidationResult validateAndSanitizeResponse(AiAnalysisResponse response,
+                                                 String prompt,
+                                                 List<ExceptionChain> exceptionChains) {
+        Set<String> verifiedFileLinePairs = buildVerifiedFileLinePairs(exceptionChains, prompt);
+        Set<String> verifiedExceptionTypes = buildVerifiedExceptionTypes(exceptionChains, prompt);
         int removed = 0;
 
-        String sanitizedRootCause = sanitizeField(response.getRootCause(), evidenceItems, evidence);
-        removed += countRemoved(response.getRootCause(), sanitizedRootCause);
-        String sanitizedImpact = sanitizeField(response.getImpact(), evidenceItems, evidence);
-        removed += countRemoved(response.getImpact(), sanitizedImpact);
-        String sanitizedFix = sanitizeField(response.getRecommendedFix(), evidenceItems, evidence);
-        removed += countRemoved(response.getRecommendedFix(), sanitizedFix);
-        String sanitizedPrevention = sanitizeField(response.getPreventionSteps(), evidenceItems, evidence);
-        removed += countRemoved(response.getPreventionSteps(), sanitizedPrevention);
+        SanitizeOutcome rootCauseOutcome = sanitizeField(response.getRootCause(), verifiedFileLinePairs, verifiedExceptionTypes);
+        removed += rootCauseOutcome.removedCount();
+        SanitizeOutcome impactOutcome = sanitizeField(response.getImpact(), verifiedFileLinePairs, verifiedExceptionTypes);
+        removed += impactOutcome.removedCount();
+        SanitizeOutcome fixOutcome = sanitizeField(response.getRecommendedFix(), verifiedFileLinePairs, verifiedExceptionTypes);
+        removed += fixOutcome.removedCount();
+        SanitizeOutcome preventionOutcome = sanitizeField(response.getPreventionSteps(), verifiedFileLinePairs, verifiedExceptionTypes);
+        removed += preventionOutcome.removedCount();
 
+        String sanitizedRootCause = rootCauseOutcome.text();
         if (sanitizedRootCause == null || sanitizedRootCause.isBlank()) {
-            sanitizedRootCause = "Cannot be determined from the provided logs.";
-        }
-
-        if (!containsEvidenceBasis(sanitizedRootCause, evidence)) {
             sanitizedRootCause = "Cannot be determined from the provided logs.";
         }
 
         AiAnalysisResponse sanitized = AiAnalysisResponse.builder()
                 .rootCause(sanitizedRootCause)
                 .severity(response.getSeverity())
-                .impact(sanitizedImpact == null || sanitizedImpact.isBlank()
+                .impact(impactOutcome.text() == null || impactOutcome.text().isBlank()
                         ? "Cannot be determined from the provided logs."
-                        : sanitizedImpact)
-                .recommendedFix(sanitizedFix == null || sanitizedFix.isBlank()
+                        : impactOutcome.text())
+                .recommendedFix(fixOutcome.text() == null || fixOutcome.text().isBlank()
                         ? "1. Review the available log evidence.\n2. Correlate the detected exception with surrounding entries.\n3. Validate any dependency explicitly mentioned in the logs."
-                        : sanitizedFix)
-                .preventionSteps(sanitizedPrevention == null || sanitizedPrevention.isBlank()
+                        : fixOutcome.text())
+                .preventionSteps(preventionOutcome.text() == null || preventionOutcome.text().isBlank()
                         ? "Improve log coverage and correlate exception frequency with deployment events."
-                        : sanitizedPrevention)
+                        : preventionOutcome.text())
                 .confidence(response.getConfidence())
+                .verifiedEvidence(response.getVerifiedEvidence())
                 .build();
 
         if (removed > 0) {
@@ -357,60 +361,157 @@ public class GeminiService {
         return new ValidationResult(sanitized, removed > 0, removed);
     }
 
-    private String sanitizeField(String value, Set<String> evidenceItems, String evidenceText) {
+    private SanitizeOutcome sanitizeField(String value,
+                                          Set<String> verifiedFileLinePairs,
+                                          Set<String> verifiedExceptionTypes) {
         if (value == null || value.isBlank()) {
-            return value;
+            return new SanitizeOutcome(value, 0);
         }
 
-        Matcher matcher = TECHNICAL_REFERENCE_PATTERN.matcher(value);
-        StringBuffer sb = new StringBuffer();
-        boolean changed = false;
-        while (matcher.find()) {
-            String match = matcher.group();
-            if (evidenceItems.contains(match) || evidenceText.contains(match)) {
-                matcher.appendReplacement(sb, Matcher.quoteReplacement(match));
+        int removed = 0;
+
+        // 1. Validate combined File.java:line claims strictly against verified pairs.
+        Matcher fileLineMatcher = FILE_LINE_CLAIM_PATTERN.matcher(value);
+        StringBuffer afterFileLines = new StringBuffer();
+        while (fileLineMatcher.find()) {
+            String claim = fileLineMatcher.group(1) + ":" + fileLineMatcher.group(2);
+            if (verifiedFileLinePairs.contains(claim)) {
+                fileLineMatcher.appendReplacement(afterFileLines, Matcher.quoteReplacement(fileLineMatcher.group(0)));
             } else {
-                matcher.appendReplacement(sb, Matcher.quoteReplacement("Cannot be determined from the available logs."));
-                changed = true;
+                fileLineMatcher.appendReplacement(afterFileLines, Matcher.quoteReplacement(UNVERIFIED_REPLACEMENT));
+                removed++;
             }
         }
-        matcher.appendTail(sb);
-        return changed ? sb.toString() : value;
+        fileLineMatcher.appendTail(afterFileLines);
+
+        // 2. Validate exception-type mentions against verified exception types.
+        Matcher exMatcher = EXCEPTION_TYPE_CLAIM_PATTERN.matcher(afterFileLines.toString());
+        StringBuffer result = new StringBuffer();
+        while (exMatcher.find()) {
+            String claim = exMatcher.group();
+            if (verifiedExceptionTypes.contains(claim)) {
+                exMatcher.appendReplacement(result, Matcher.quoteReplacement(claim));
+            } else {
+                exMatcher.appendReplacement(result, Matcher.quoteReplacement(UNVERIFIED_REPLACEMENT));
+                removed++;
+            }
+        }
+        exMatcher.appendTail(result);
+
+        // Bare class names, method names, and causal-reasoning prose are intentionally left untouched.
+        return new SanitizeOutcome(removed > 0 ? result.toString() : value, removed);
     }
 
-    private int countRemoved(String original, String sanitized) {
-        if (original == null || sanitized == null || original.equals(sanitized)) {
-            return 0;
+    private Set<String> buildVerifiedFileLinePairs(List<ExceptionChain> exceptionChains, String prompt) {
+        Set<String> pairs = new LinkedHashSet<>();
+        if (exceptionChains != null) {
+            for (ExceptionChain chain : exceptionChains) {
+                collectFileLinePairs(chain.getTopException(), pairs);
+            }
         }
-        return 1;
+        if (pairs.isEmpty() && prompt != null && !prompt.isBlank()) {
+            Matcher matcher = FILE_LINE_CLAIM_PATTERN.matcher(prompt);
+            while (matcher.find()) {
+                pairs.add(matcher.group(1) + ":" + matcher.group(2));
+            }
+        }
+        return pairs;
     }
 
-    private boolean containsEvidenceBasis(String value, String evidence) {
-        if (value == null || value.isBlank()) {
-            return false;
+    private void collectFileLinePairs(ParsedException node, Set<String> pairs) {
+        if (node == null) {
+            return;
         }
-        String lower = value.toLowerCase();
-        return lower.contains("cannot be determined from the provided logs")
-                || evidence.toLowerCase().contains(extractAnchor(value).toLowerCase());
+        for (StackFrame frame : node.getFrames()) {
+            if (frame.getFileName() != null && frame.getLineNumber() != null) {
+                pairs.add(frame.getFileName() + ":" + frame.getLineNumber());
+            }
+        }
+        for (ParsedException sup : node.getSuppressed()) {
+            collectFileLinePairs(sup, pairs);
+        }
+        collectFileLinePairs(node.getCausedBy(), pairs);
     }
 
-    private Set<String> extractEvidenceItems(String prompt) {
-        if (prompt == null || prompt.isBlank()) {
-            return Set.of();
+    private Set<String> buildVerifiedExceptionTypes(List<ExceptionChain> exceptionChains, String prompt) {
+        Set<String> types = new LinkedHashSet<>();
+        if (exceptionChains != null) {
+            for (ExceptionChain chain : exceptionChains) {
+                collectExceptionTypes(chain.getTopException(), types);
+            }
         }
-
-        Set<String> items = new LinkedHashSet<>();
-        Matcher matcher = TECHNICAL_REFERENCE_PATTERN.matcher(prompt);
-        while (matcher.find()) {
-            items.add(matcher.group());
+        if (types.isEmpty() && prompt != null && !prompt.isBlank()) {
+            Matcher matcher = EXCEPTION_TYPE_CLAIM_PATTERN.matcher(prompt);
+            while (matcher.find()) {
+                String match = matcher.group();
+                types.add(match);
+                int lastDot = match.lastIndexOf('.');
+                if (lastDot >= 0 && lastDot < match.length() - 1) {
+                    types.add(match.substring(lastDot + 1));
+                }
+            }
         }
-        return items;
+        return types;
     }
 
-    private String extractAnchor(String value) {
-        if (value == null) return "";
-        String firstSentence = value.split("[\\.!?]", 2)[0];
-        return firstSentence.replace("Cannot be determined from the provided logs", "").trim();
+    private void collectExceptionTypes(ParsedException node, Set<String> types) {
+        if (node == null) {
+            return;
+        }
+        String type = node.getExceptionType();
+        if (type != null && !type.isBlank() && !"UNKNOWN".equals(type)) {
+            types.add(type);
+            int lastDot = type.lastIndexOf('.');
+            if (lastDot >= 0 && lastDot < type.length() - 1) {
+                types.add(type.substring(lastDot + 1));
+            }
+        }
+        for (ParsedException sup : node.getSuppressed()) {
+            collectExceptionTypes(sup, types);
+        }
+        collectExceptionTypes(node.getCausedBy(), types);
+    }
+
+    private VerifiedEvidence buildVerifiedEvidence(List<ExceptionChain> exceptionChains) {
+        if (exceptionChains == null || exceptionChains.isEmpty()) {
+            return null;
+        }
+        ExceptionChain primary = exceptionChains.get(0);
+        ChainCompletenessStatus status = primary.getChainCompletenessStatus() != null
+                ? primary.getChainCompletenessStatus()
+                : ChainCompletenessStatus.UNKNOWN;
+
+        Set<String> fileLinePairs = new LinkedHashSet<>();
+        List<String> suppressed = new ArrayList<>();
+        for (ExceptionChain chain : exceptionChains) {
+            collectFileLinePairs(chain.getTopException(), fileLinePairs);
+            collectSuppressedLabels(chain.getTopException(), suppressed);
+        }
+
+        ParsedException root = primary.rootException();
+        String rootType = (root != null && root.getExceptionType() != null) ? root.getExceptionType() : null;
+
+        return VerifiedEvidence.builder()
+                .status(status.name())
+                .statusLabel(PromptBuilder.statusLabel(status))
+                .rootExceptionType(rootType)
+                .fileLineReferences(new ArrayList<>(fileLinePairs))
+                .suppressedExceptions(suppressed)
+                .build();
+    }
+
+    private void collectSuppressedLabels(ParsedException node, List<String> suppressed) {
+        if (node == null) {
+            return;
+        }
+        for (ParsedException sup : node.getSuppressed()) {
+            String label = sup.getMessage() != null && !sup.getMessage().isBlank()
+                    ? sup.getExceptionType() + ": " + sup.getMessage()
+                    : sup.getExceptionType();
+            suppressed.add(label);
+            collectSuppressedLabels(sup.getCausedBy(), suppressed);
+        }
+        collectSuppressedLabels(node.getCausedBy(), suppressed);
     }
 
     /**
@@ -666,7 +767,10 @@ public class GeminiService {
         return apiKey != null && !apiKey.isBlank() && !"PLACEHOLDER_KEY".equals(apiKey);
     }
 
-    private record ValidationResult(AiAnalysisResponse sanitizedResponse, boolean hallucinated, int removedCount) {
+    private record SanitizeOutcome(String text, int removedCount) {
+    }
+
+    record ValidationResult(AiAnalysisResponse sanitizedResponse, boolean hallucinated, int removedCount) {
     }
 
     private static final class GeminiCallFailure extends RuntimeException {

@@ -48,6 +48,42 @@ public final class LogPatternUtil {
             Pattern.CASE_INSENSITIVE
     );
 
+    /**
+     * Single stack frame line (trimmed).
+     * Captures: (1) full class name (optional module prefix), (2) method name,
+     * (3) "Native Method" or "Unknown Source" when file/line absent,
+     * (4) file name, (5) line number.
+     */
+    public static final Pattern STACK_FRAME_PATTERN = Pattern.compile(
+            "^at\\s+([\\w$./]+)\\.([\\w$<>]+)\\((?:(Native Method|Unknown Source)|([^:()]+?)(?::(\\d+))?)\\)$"
+    );
+
+    /** Caused-by header line (trimmed): captures (1) exception type, (2) optional message. */
+    public static final Pattern CAUSED_BY_PATTERN = Pattern.compile(
+            "^Caused by:\\s*([\\w$.]+)(?::\\s*(.*))?$"
+    );
+
+    /** Suppressed header line (trimmed): captures (1) exception type, (2) optional message. */
+    public static final Pattern SUPPRESSED_PATTERN = Pattern.compile(
+            "^Suppressed:\\s*([\\w$.]+)(?::\\s*(.*))?$"
+    );
+
+    /** Truncation indicator line (trimmed): captures (1) frame count N. */
+    public static final Pattern TRUNCATION_PATTERN = Pattern.compile(
+            "^\\.\\.\\.\\s+(\\d+)\\s+more$"
+    );
+
+    /** Bare exception header line (trimmed) without a "Caused by:" prefix. */
+    public static final Pattern BARE_EXCEPTION_HEADER_PATTERN = Pattern.compile(
+            "^((?:[\\w$]+\\.)+[\\w$]*(?:Exception|Error))(?::\\s*(.*))?$"
+    );
+
+    /** Recognized non-structural diagnostic lines (SQL / Hibernate) preserved as additional context. */
+    public static final Pattern RECOGNIZED_NON_STRUCTURAL_PATTERN = Pattern.compile(
+            "^(?:SQL(?:State| Error)\\s*:.*|Hibernate\\s*:.*)$",
+            Pattern.CASE_INSENSITIVE
+    );
+
     private LogPatternUtil() {
         throw new UnsupportedOperationException("LogPatternUtil is a utility class");
     }

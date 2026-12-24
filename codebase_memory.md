@@ -34,6 +34,8 @@ This document serves as the permanent architectural brain of the SpringSight AI 
 | `ParsedLogResponse` | Response | `LogParseController`| Returns paginated parsed lines for frontend list views. |
 | `AnalysisResponse` | Response | `LogAnalysisController`| Contains AI insights (cause, severity, fix, impact). |
 | `DashboardSummaryResponse`| Response| `LogAnalysisController`| Aggregates total logs, error counts, and severities. |
+| `AiAnalysisResponse` | Response | `AiController` | AI root-cause diagnosis (`rootCause`, `severity`, `impact`, `recommendedFix`, `preventionSteps`, `confidence`) plus additive nullable `verifiedEvidence`. |
+| `VerifiedEvidence` | Response | `AiAnalysisResponse` | Java-extracted structural exception evidence (`status`, `statusLabel`, `rootExceptionType`, `fileLineReferences`, `suppressedExceptions`). |
 | `ErrorResponse` | Response | `GlobalExceptionHandler`| Standard JSON shape for all exceptions and validation failures. |
 
 ### Architectural Rules
@@ -134,6 +136,15 @@ Centralized logging utilizing SLF4J and Lombok `@Slf4j` annotations.
 ## 8. AI / Gemini Architecture
 * **Responsibility**: Custom AI service builds structured prompts, queries Google Gemini endpoints, parses output structures, and formats reports.
 * **Rule-Based Prioritization**: Known exceptions are mapped to severity/categories first. Gemini is invoked only to extract deep root cause analysis and recommended fixes.
+* **Exception Chain Reconstruction (Phases 0–8)**:
+  * **Models (`log/model/`)**: Plain Java POJOs — `StackFrame`, `ParsedException` (with `frames`, `truncatedFrameCount`, `causedBy`, `suppressed`, `additionalContext`, `malformed`), `ExceptionChain` (computed `rootException()`), and `ChainCompletenessStatus` (`CONFIRMED`, `PARTIAL`, `UNKNOWN` — structural parsing confidence only).
+  * **Patterns (`LogPatternUtil.java`)**: Additive patterns `STACK_FRAME_PATTERN` (including `Native Method` / `Unknown Source`), `CAUSED_BY_PATTERN`, `SUPPRESSED_PATTERN`, `TRUNCATION_PATTERN`, `BARE_EXCEPTION_HEADER_PATTERN`, and `RECOGNIZED_NON_STRUCTURAL_PATTERN` (SQL/Hibernate diagnostic lines). Existing patterns untouched.
+  * **Parser (`log/service/ExceptionChainParser.java`)**: Pure, stateless state-machine (`parse(rawExceptionBlock, TerminationReason)`) supporting identical-indent `Caused by` chains, sibling `Suppressed` exceptions, nested cause-in-suppressed / suppressed-in-cause, `additionalContext` preservation, orphan-indent detection, EOF capping to `PARTIAL`, bare top-header fallback, and defensive limits (`MAX_CHAIN_DEPTH = 50`, `MAX_FRAMES_PER_EXCEPTION = 200`).
+  * **Capture (`LogParserService.java` + `ParsedLog.java`)**: Stores original untrimmed multi-line stack traces in the nullable `raw_exception_block` (`TEXT`) column on `ParsedLog`. `ParsedLog.message` behavior is completely unchanged.
+  * **Context (`LogAiContextBuilder.java` + `LogAiContext.java`)**: Reconstructs `ExceptionChain` objects for ERROR entries with non-null `rawExceptionBlock`, inferring `NEW_ENTRY_BOUNDARY` vs `EOF` from persisted row ID ordering. Skips raw stack-trace fragment extraction for entries that already have a structured chain to avoid token duplication.
+  * **Prompt (`PromptBuilder.java`)**: Appends `=== VERIFIED EXCEPTION CHAIN (Java-extracted, structural ground truth) ===`, `=== SUPPRESSED EXCEPTIONS (secondary — do NOT treat as root cause) ===`, and `=== INCOMPLETE OR UNCERTAIN EVIDENCE ===` sections to the enriched prompt overload.
+  * **Validation (`GeminiService.java`)**: Replaces loose `:\d+` matching with strict combined `File.java:line` pair validation and exception-type validation against sets built from `exceptionChains` (with prompt-scan fallback when no chains exist). Unverified spans are replaced inline with `[unverified reference removed]` (binary downgrade to `LOW` confidence on any removal); bare class names, method names, and reasoning prose remain untouched.
+  * **API & UI**: `AiAnalysisResponse` includes additive `verifiedEvidence` (`VerifiedEvidence` DTO). `AnalysisReport` DB schema is unchanged. `frontend/src/components/ui/ai-recommendation-panel.tsx` renders an additive "Verified Evidence" section showing the completeness label badge (`Fully parsed` / `Partially parsed — log may be incomplete` / `Could not parse exception structure`), root exception type, `file:line` locations, and secondary suppressed exceptions.
 * **Prompt Construction**: Merges exception class name, rule-based severity, and a limited sliding window of surrounding log context lines (up to 15 lines) into a system instruction context.
 * **Fallback Rules**: If Gemini is offline, returns a default report using the pre-classified rule output.
 * **Chat Restriction**: The assistant chat endpoint has system prompts that restrict responses to Java programming, Spring Boot dependencies, Hibernate anomalies, and log auditing.
@@ -165,7 +176,7 @@ Centralized logging utilizing SLF4J and Lombok `@Slf4j` annotations.
 ```
 * **User**: Owns files and reports. Contains lifecycle fields.
 * **LogFile**: Metadata describing uploaded files. Physical log files are stored on server disk (`/uploads`).
-* **ParsedLog**: Entity containing parsed line records linked to a parent `LogFile` via FK with cascade delete.
+* **ParsedLog**: Entity containing parsed line records linked to a parent `LogFile` via FK with cascade delete. Includes nullable `raw_exception_block` (`TEXT`) preserving original untrimmed stack-trace indentation alongside unchanged `message`.
 * **AnalysisReport**: Cached evaluation metrics (errors, info counts, root cause, fixes).
 * **Token Entities (`EmailVerificationToken`, `PasswordResetToken`)**: Transient token records referencing a User ID with configured expiration dates.
 
@@ -179,6 +190,7 @@ Centralized logging utilizing SLF4J and Lombok `@Slf4j` annotations.
 * **Phase 5: UI & Dashboard**: Scaffolded React dashboard panels.
 * **Phase 6: Report Persistence**: Created SQL migrations for caching AI reports.
 * **Phase 7: PDF Export**: Implemented document styling and down-stream file export.
+* **Phase 8: Exception Chain Reconstruction (Phases 0–8 Blueprint)**: Added `LogAnalysisServiceTest` baseline, plain Java exception-chain POJOs (`log/model/`), additive regex patterns in `LogPatternUtil`, stateless `ExceptionChainParser` (16-case matrix), `ParsedLog.rawExceptionBlock` capture, `LogAiContextBuilder` & `PromptBuilder` structured sections, strict `File.java:line` + exception-type hallucination validation in `GeminiService`, `VerifiedEvidence` on `AiAnalysisResponse`, and the "Verified Evidence" frontend panel section.
 
 ---
 
@@ -235,11 +247,17 @@ AnalysisReport persisted ➔ Returns Analysis DTO response ➔ UI renders detail
 * **Security Configuration**: `src/main/java/com/mihir/springsightai/security/SecurityConfig.java`
 * **JWT Request Filter**: `src/main/java/com/mihir/springsightai/security/JwtAuthFilter.java`
 * **Exception Handler Advice**: `src/main/java/com/mihir/springsightai/exception/GlobalExceptionHandler.java`
+* **Exception Chain Parser**: `src/main/java/com/mihir/springsightai/log/service/ExceptionChainParser.java`
+* **Exception Chain POJOs**: `src/main/java/com/mihir/springsightai/log/model/{StackFrame,ParsedException,ExceptionChain,ChainCompletenessStatus}.java`
 * **AI Gemini Service**: `src/main/java/com/mihir/springsightai/ai/service/GeminiService.java`
+* **AI Context Builder**: `src/main/java/com/mihir/springsightai/ai/service/LogAiContextBuilder.java`
+* **AI Prompt Builder**: `src/main/java/com/mihir/springsightai/ai/service/PromptBuilder.java`
+* **Verified Evidence DTO**: `src/main/java/com/mihir/springsightai/ai/dto/VerifiedEvidence.java`
 * **PDF Export Service**: `src/main/java/com/mihir/springsightai/report/service/PdfReportService.java`
 
 ### Frontend Core
 * **Router Definition**: `frontend/src/App.tsx`
 * **Auth Context Hook**: `frontend/src/lib/auth.tsx`
 * **API Service client**: `frontend/src/services/auth.service.ts`
+* **AI Recommendation Panel**: `frontend/src/components/ui/ai-recommendation-panel.tsx`
 * **Card Transition Overlay**: `frontend/src/components/ui/login-success-transition.tsx`

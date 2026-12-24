@@ -1,6 +1,10 @@
 package com.mihir.springsightai.ai.service;
 
 import com.mihir.springsightai.ai.dto.AiAnalysisRequest;
+import com.mihir.springsightai.log.model.ChainCompletenessStatus;
+import com.mihir.springsightai.log.model.ExceptionChain;
+import com.mihir.springsightai.log.model.ParsedException;
+import com.mihir.springsightai.log.model.StackFrame;
 
 import java.util.List;
 import java.util.Map;
@@ -178,6 +182,9 @@ public final class PromptBuilder {
             }
         }
 
+        // --- Structured exception chain sections (additive, ground truth) ---
+        appendExceptionChainSections(p, context.exceptionChains());
+
         p.append("=== END OF LOG DATA ===\n\n");
 
         appendOutputInstructions(p, true);
@@ -188,6 +195,105 @@ public final class PromptBuilder {
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * Appends structured exception-chain evidence sections derived by Java parsing.
+     */
+    private static void appendExceptionChainSections(StringBuilder p, List<ExceptionChain> chains) {
+        if (chains == null || chains.isEmpty()) {
+            return;
+        }
+
+        p.append("=== VERIFIED EXCEPTION CHAIN (Java-extracted, structural ground truth) ===\n");
+        StringBuilder suppressedBuf = new StringBuilder();
+        StringBuilder uncertainBuf = new StringBuilder();
+
+        for (int i = 0; i < chains.size(); i++) {
+            ExceptionChain chain = chains.get(i);
+            ChainCompletenessStatus status = chain.getChainCompletenessStatus();
+            p.append("--- Chain ").append(i + 1)
+                    .append(" [").append(statusLabel(status)).append("] ---\n");
+
+            ParsedException current = chain.getTopException();
+            int depth = 0;
+            while (current != null) {
+                String prefix = depth == 0 ? "Top" : "Caused by";
+                p.append(prefix).append(": ").append(current.getExceptionType());
+                if (current.getMessage() != null && !current.getMessage().isBlank()) {
+                    p.append(": ").append(current.getMessage());
+                }
+                p.append("\n");
+
+                for (StackFrame frame : current.getFrames()) {
+                    if (frame.getFileName() != null && frame.getLineNumber() != null) {
+                        p.append("  at ").append(frame.getClassName()).append(".").append(frame.getMethodName())
+                                .append("(").append(frame.getFileName()).append(":").append(frame.getLineNumber()).append(")\n");
+                    } else {
+                        p.append("  ").append(frame.getRawLine().trim()).append("\n");
+                    }
+                }
+                if (current.getTruncatedFrameCount() != null) {
+                    p.append("  ... ").append(current.getTruncatedFrameCount()).append(" more\n");
+                }
+                for (String ctxLine : current.getAdditionalContext()) {
+                    p.append("  [context] ").append(ctxLine).append("\n");
+                }
+                if (current.isMalformed()) {
+                    uncertainBuf.append("- Chain ").append(i + 1).append(": malformed line/indentation encountered on ")
+                            .append(current.getExceptionType()).append("\n");
+                }
+                for (ParsedException sup : current.getSuppressed()) {
+                    appendSuppressed(suppressedBuf, i + 1, sup);
+                }
+                current = current.getCausedBy();
+                depth++;
+            }
+
+            if (status != ChainCompletenessStatus.CONFIRMED) {
+                uncertainBuf.append("- Chain ").append(i + 1).append(": ")
+                        .append(statusLabel(status)).append("\n");
+            }
+            p.append("\n");
+        }
+
+        if (suppressedBuf.length() > 0) {
+            p.append("=== SUPPRESSED EXCEPTIONS (secondary — do NOT treat as root cause) ===\n");
+            p.append(suppressedBuf).append("\n");
+        }
+
+        if (uncertainBuf.length() > 0) {
+            p.append("=== INCOMPLETE OR UNCERTAIN EVIDENCE ===\n");
+            p.append(uncertainBuf).append("\n");
+        }
+    }
+
+    private static void appendSuppressed(StringBuilder buf, int chainIndex, ParsedException sup) {
+        buf.append("- Chain ").append(chainIndex).append(": ").append(sup.getExceptionType());
+        if (sup.getMessage() != null && !sup.getMessage().isBlank()) {
+            buf.append(": ").append(sup.getMessage());
+        }
+        buf.append("\n");
+        for (StackFrame frame : sup.getFrames()) {
+            if (frame.getFileName() != null && frame.getLineNumber() != null) {
+                buf.append("    at ").append(frame.getClassName()).append(".").append(frame.getMethodName())
+                        .append("(").append(frame.getFileName()).append(":").append(frame.getLineNumber()).append(")\n");
+            }
+        }
+        if (sup.getCausedBy() != null) {
+            appendSuppressed(buf, chainIndex, sup.getCausedBy());
+        }
+    }
+
+    static String statusLabel(ChainCompletenessStatus status) {
+        if (status == null) {
+            return "Could not parse exception structure";
+        }
+        return switch (status) {
+            case CONFIRMED -> "Fully parsed";
+            case PARTIAL -> "Partially parsed — log may be incomplete";
+            case UNKNOWN -> "Could not parse exception structure";
+        };
+    }
 
     /**
      * Appends the senior SRE persona and evidence-only reasoning constraints

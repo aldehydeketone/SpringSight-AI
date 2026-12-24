@@ -61,6 +61,13 @@ public class ParsedLog {
     @Column(name = "message", columnDefinition = "TEXT")
     private String message;
 
+    /**
+     * Original untrimmed multi-line exception block captured verbatim during parsing.
+     * Nullable for log entries that have no stack-trace continuation lines.
+     */
+    @Column(name = "raw_exception_block", columnDefinition = "TEXT")
+    private String rawExceptionBlock;
+
     /** Timestamp of when this record was persisted to the database. */
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

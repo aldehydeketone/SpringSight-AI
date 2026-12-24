@@ -64,6 +64,14 @@ export interface AnalysisResult {
   summary: string;
 }
 
+export interface VerifiedEvidence {
+  status: 'CONFIRMED' | 'PARTIAL' | 'UNKNOWN' | string;
+  statusLabel: string;
+  rootExceptionType?: string | null;
+  fileLineReferences: string[];
+  suppressedExceptions: string[];
+}
+
 export interface RootCauseResponse {
   rootCause: string;
   severity: string;
@@ -71,6 +79,7 @@ export interface RootCauseResponse {
   recommendedFix: string;
   preventionSteps: string;
   confidence: string;
+  verifiedEvidence?: VerifiedEvidence | null;
 }
 
 export interface Report {
@@ -87,6 +96,7 @@ export interface Report {
   preventionSteps: string;
   confidence: string;
   createdAt: string;
+  verifiedEvidence?: VerifiedEvidence | null;
 }
 
 export interface ActivityEvent {

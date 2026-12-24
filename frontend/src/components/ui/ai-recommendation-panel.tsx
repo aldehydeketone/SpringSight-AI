@@ -485,6 +485,67 @@ export const AiRecommendationPanel: React.FC<AiRecommendationPanelProps> = ({ re
 
           </div>
 
+          {/* Verified Evidence (additive section — existing 4-field layout unchanged) */}
+          {latest.verifiedEvidence && (
+            <div
+              className="mb-4 rounded-lg px-4 py-3 text-[11px]"
+              style={{
+                background: 'rgba(15, 23, 42, 0.55)',
+                border: '1px solid rgba(56, 189, 248, 0.16)',
+              }}
+            >
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                  Verified Evidence
+                </p>
+                <span
+                  className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                  style={{
+                    background:
+                      latest.verifiedEvidence.status === 'CONFIRMED'
+                        ? 'rgba(34,197,94,0.16)'
+                        : latest.verifiedEvidence.status === 'PARTIAL'
+                        ? 'rgba(245,158,11,0.16)'
+                        : 'rgba(148,163,184,0.16)',
+                    color:
+                      latest.verifiedEvidence.status === 'CONFIRMED'
+                        ? '#4ade80'
+                        : latest.verifiedEvidence.status === 'PARTIAL'
+                        ? '#fbbf24'
+                        : '#cbd5e1',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                  }}
+                >
+                  {latest.verifiedEvidence.statusLabel}
+                </span>
+              </div>
+              {latest.verifiedEvidence.rootExceptionType && (
+                <p className="text-slate-300 mb-1">
+                  <span className="text-slate-500">Root exception: </span>
+                  <code className="text-cyan-300">{latest.verifiedEvidence.rootExceptionType}</code>
+                </p>
+              )}
+              {latest.verifiedEvidence.fileLineReferences?.length > 0 && (
+                <div className="mb-1">
+                  <span className="text-slate-500">Locations: </span>
+                  <span className="text-slate-300 font-mono text-[10px]">
+                    {latest.verifiedEvidence.fileLineReferences.join(', ')}
+                  </span>
+                </div>
+              )}
+              {latest.verifiedEvidence.suppressedExceptions?.length > 0 && (
+                <div className="mt-1.5 pt-1.5 border-t border-white/[0.06]">
+                  <span className="text-slate-500 text-[10px]">
+                    Suppressed (secondary — not root cause):{' '}
+                  </span>
+                  <span className="text-slate-400 text-[10px]">
+                    {latest.verifiedEvidence.suppressedExceptions.join('; ')}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Footer */}
           <div
             className="flex justify-end pt-5 shrink-0"

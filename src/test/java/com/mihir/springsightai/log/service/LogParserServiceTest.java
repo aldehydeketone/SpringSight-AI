@@ -82,6 +82,37 @@ class LogParserServiceTest {
                 .contains("io.jsonwebtoken.ExpiredJwtException");
     }
 
+    @Test
+    void capturesRawExceptionBlockPreservingOriginalIndentationForRoundTrip() throws Exception {
+        String content = """
+                2026-06-18 10:15:25.992 ERROR 12456 --- [main] o.s.b.SpringApplication : Application run failed
+                org.springframework.beans.factory.BeanCreationException: Error creating bean
+                \tat com.example.UserService.loadUser(UserService.java:42)
+                \tSuppressed: java.io.IOException: close failed
+                \t\tat com.example.Stream.close(Stream.java:18)
+                Caused by: java.sql.SQLException: connection refused
+                \tat com.example.DatabaseService.connect(DatabaseService.java:18)
+                2026-06-18 10:15:26.010 INFO 12456 --- [main] o.s.b.SpringApplication : Shutdown complete
+                """;
+
+        ParseResult result = parse(content);
+
+        assertThat(result.saved()).hasSize(2);
+        String rawBlock = (String) invoke(result.saved().get(0), "getRawExceptionBlock");
+        assertThat(rawBlock).isNotNull();
+        assertThat(rawBlock).contains("\tat com.example.UserService.loadUser(UserService.java:42)");
+        assertThat(rawBlock).contains("\tSuppressed: java.io.IOException: close failed");
+        assertThat(rawBlock).contains("\t\tat com.example.Stream.close(Stream.java:18)");
+        assertThat(invoke(result.saved().get(1), "getRawExceptionBlock")).isNull();
+
+        ExceptionChainParser chainParser = new ExceptionChainParser();
+        var chain = chainParser.parse(rawBlock, ExceptionChainParser.TerminationReason.NEW_ENTRY_BOUNDARY);
+        assertThat(chain.getTopException().getExceptionType())
+                .isEqualTo("org.springframework.beans.factory.BeanCreationException");
+        assertThat(chain.rootException().getExceptionType()).isEqualTo("java.sql.SQLException");
+        assertThat(chain.getTopException().getSuppressed()).hasSize(1);
+    }
+
     private ParseResult parse(String content) throws Exception {
         Long fileId = 7L;
         Long userId = 11L;

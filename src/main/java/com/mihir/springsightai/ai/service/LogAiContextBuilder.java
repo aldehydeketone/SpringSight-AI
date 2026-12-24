@@ -1,7 +1,10 @@
 package com.mihir.springsightai.ai.service;
 
 import com.mihir.springsightai.log.entity.ParsedLog;
+import com.mihir.springsightai.log.model.ExceptionChain;
 import com.mihir.springsightai.log.repository.ParsedLogRepository;
+import com.mihir.springsightai.log.service.ExceptionChainParser;
+import com.mihir.springsightai.log.service.ExceptionChainParser.TerminationReason;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -61,6 +64,7 @@ class LogAiContextBuilder {
     );
 
     private final ParsedLogRepository parsedLogRepository;
+    private final ExceptionChainParser exceptionChainParser = new ExceptionChainParser();
 
     LogAiContextBuilder(ParsedLogRepository parsedLogRepository) {
         this.parsedLogRepository = parsedLogRepository;
@@ -107,8 +111,11 @@ class LogAiContextBuilder {
         List<String> errorLogLines  = formatLogLines(errors, MAX_ERROR_LINES);
         List<String> warnLogLines   = formatLogLines(warns,  MAX_WARN_LINES);
 
-        // --- Stack trace fragments from error messages ---
+        // --- Stack trace fragments from error messages (fallback for rows without rawExceptionBlock) ---
         List<String> stackTraceFragments = extractStackTraces(errors);
+
+        // --- Structured exception chains reconstructed from rawExceptionBlock ---
+        List<ExceptionChain> exceptionChains = buildExceptionChains(logFileId, errors);
 
         // --- Time window ---
         String earliest = relevantLogs.stream()
@@ -123,9 +130,9 @@ class LogAiContextBuilder {
                 .map(l -> l.getTimestamp().format(TS_FORMAT))
                 .orElse(null);
 
-        log.info("[LogAiContextBuilder] Context built — errors={}, warns={}, exceptions={}, traces={}",
+        log.info("[LogAiContextBuilder] Context built — errors={}, warns={}, exceptions={}, traces={}, chains={}",
                 errorLogLines.size(), warnLogLines.size(),
-                exceptionFrequency.size(), stackTraceFragments.size());
+                exceptionFrequency.size(), stackTraceFragments.size(), exceptionChains.size());
 
         return new LogAiContext(
                 exceptionFrequency,
@@ -133,7 +140,8 @@ class LogAiContextBuilder {
                 warnLogLines,
                 stackTraceFragments,
                 earliest,
-                latest
+                latest,
+                exceptionChains
         );
     }
 
@@ -218,6 +226,11 @@ class LogAiContextBuilder {
         for (ParsedLog entry : errors) {
             if (fragments.size() >= MAX_STACK_FRAGMENTS) break;
 
+            // Avoid token duplication when a structured ExceptionChain will be built for this error.
+            if (entry.getRawExceptionBlock() != null && !entry.getRawExceptionBlock().isBlank()) {
+                continue;
+            }
+
             String message = entry.getMessage();
             if (message == null || !message.contains("\n")) continue;
 
@@ -253,6 +266,42 @@ class LogAiContextBuilder {
         }
 
         return fragments;
+    }
+
+    /**
+     * Reconstructs structured {@link ExceptionChain}s for ERROR entries that have
+     * a persisted {@code rawExceptionBlock}. Uses persisted row order to infer
+     * whether each block terminated at a new log entry boundary or EOF.
+     */
+    private List<ExceptionChain> buildExceptionChains(Long logFileId, List<ParsedLog> errors) {
+        boolean hasAnyRawBlock = errors.stream()
+                .anyMatch(e -> e.getRawExceptionBlock() != null && !e.getRawExceptionBlock().isBlank());
+        if (!hasAnyRawBlock) {
+            return List.of();
+        }
+
+        List<ParsedLog> allFileLogs = parsedLogRepository.findByLogFileId(logFileId);
+        Long maxId = (allFileLogs == null ? List.<ParsedLog>of() : allFileLogs).stream()
+                .map(ParsedLog::getId)
+                .filter(java.util.Objects::nonNull)
+                .max(Long::compareTo)
+                .orElse(null);
+
+        List<ExceptionChain> chains = new ArrayList<>();
+        for (ParsedLog error : errors) {
+            String rawBlock = error.getRawExceptionBlock();
+            if (rawBlock == null || rawBlock.isBlank()) {
+                continue;
+            }
+            TerminationReason reason;
+            if (maxId != null && error.getId() != null && error.getId() < maxId) {
+                reason = TerminationReason.NEW_ENTRY_BOUNDARY;
+            } else {
+                reason = TerminationReason.EOF;
+            }
+            chains.add(exceptionChainParser.parse(rawBlock, reason));
+        }
+        return chains;
     }
 
     /** Returns only the first non-blank line of a potentially multiline message. */

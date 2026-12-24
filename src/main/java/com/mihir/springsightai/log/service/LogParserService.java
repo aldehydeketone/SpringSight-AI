@@ -121,6 +121,7 @@ public class LogParserService {
         List<ParsedLog> batch = new ArrayList<>();
 
         ParsedLog currentEntry = null;
+        String currentEntryHeaderRawLine = null;
         for (String rawLine : lines) {
             String line = rawLine.trim();
 
@@ -135,9 +136,17 @@ public class LogParserService {
             if (entry != null) {
                 batch.add(entry);
                 currentEntry = entry;
+                currentEntryHeaderRawLine = rawLine;
                 parsedEntries++;
             } else if (currentEntry != null && isExceptionContinuation(rawLine)) {
                 currentEntry.setMessage(currentEntry.getMessage() + "\n" + line);
+
+                if (currentEntry.getRawExceptionBlock() == null) {
+                    currentEntry.setRawExceptionBlock(currentEntryHeaderRawLine);
+                }
+                currentEntry.setRawExceptionBlock(
+                        currentEntry.getRawExceptionBlock() + "\n" + rawLine
+                );
             } else {
                 ignoredLines++;
             }

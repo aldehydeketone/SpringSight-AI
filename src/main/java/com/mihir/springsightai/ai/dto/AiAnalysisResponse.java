@@ -24,4 +24,5 @@ public class AiAnalysisResponse {
     private String recommendedFix;
     private String preventionSteps;
     private String confidence;
+    private VerifiedEvidence verifiedEvidence;
 }
