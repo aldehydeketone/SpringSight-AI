@@ -212,18 +212,27 @@ export function ChatMessages({
 
   useEffect(() => {
     setChatMessages(messages);
-    if (autoPlay) {
-      setVisibleCount(0);
-      isAutoPlaying.current = true;
-      const timer = setTimeout(() => revealNext(0), 500);
-      return () => {
-        clearTimeout(timer);
-        isAutoPlaying.current = false;
-      };
-    } else {
-      setVisibleCount(messages.length);
+    setVisibleCount(autoPlay ? 0 : messages.length);
+  }, [messages, autoPlay]);
+
+  const revealNextRef = useRef(revealNext);
+  useEffect(() => {
+    revealNextRef.current = revealNext;
+  }, [revealNext]);
+
+  useEffect(() => {
+    if (!autoPlay) {
+      isAutoPlaying.current = false;
+      return;
     }
-  }, [messages, autoPlay, revealNext]);
+
+    isAutoPlaying.current = true;
+    const timer = setTimeout(() => revealNextRef.current(0), 500);
+    return () => {
+      clearTimeout(timer);
+      isAutoPlaying.current = false;
+    };
+  }, [messages, autoPlay]);
 
   useEffect(() => {
     scrollToBottom();

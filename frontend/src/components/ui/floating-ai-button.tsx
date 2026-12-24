@@ -3,16 +3,16 @@ import { ChatCircleDots, Robot, X, Sparkle } from '@phosphor-icons/react';
 import { AiService } from '../../services/ai.service';
 import { ChatMessages, ChatMessage } from './chat-messages';
 
+const INITIAL_MESSAGES: ChatMessage[] = [
+  {
+    id: 'welcome-1',
+    sender: 'assistant',
+    content: 'Hi! I am your SpringSight Log Assistant. Ask me about exceptions, stack traces, Spring Boot, databases, or DevOps setup.'
+  }
+];
+
 export const FloatingAIButton: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
-
-  const initialMessages: ChatMessage[] = [
-    {
-      id: 'welcome-1',
-      sender: 'assistant',
-      content: 'Hi! I am your SpringSight Log Assistant. Ask me about exceptions, stack traces, Spring Boot, databases, or DevOps setup.'
-    }
-  ];
 
   const handleSendMessage = async (message: string) => {
     try {
@@ -29,7 +29,7 @@ export const FloatingAIButton: React.FC = () => {
       {isOpen && (
         <div className="absolute bottom-16 right-0 w-80 md:w-96 h-[500px]">
           <ChatMessages
-            messages={initialMessages}
+            messages={INITIAL_MESSAGES}
             autoPlay={false}
             showReplay={false}
             interactive={true}
