@@ -20,7 +20,10 @@ export interface ChatMessagesProps {
   showReplay?: boolean;
   interactive?: boolean;
   className?: string;
-  onSendMessage?: (message: string) => Promise<string>;
+  onSendMessage?: (
+    message: string,
+    history: Array<Pick<ChatMessage, "sender" | "content">>,
+  ) => Promise<string>;
   onClose?: () => void;
 }
 
@@ -255,7 +258,11 @@ export function ChatMessages({
     if (onSendMessage) {
       setIsTyping(true);
       try {
-        const responseText = await onSendMessage(userInput);
+        const history = chatMessages
+          .filter((message) => message.id !== "welcome-1")
+          .slice(-10)
+          .map(({ sender, content }) => ({ sender, content }));
+        const responseText = await onSendMessage(userInput, history);
         const assistantReply: ChatMessage = {
           id: `assistant-${Date.now()}`,
           sender: "assistant",

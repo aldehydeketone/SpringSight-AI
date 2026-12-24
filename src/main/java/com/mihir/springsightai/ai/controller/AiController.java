@@ -2,7 +2,10 @@ package com.mihir.springsightai.ai.controller;
 
 import com.mihir.springsightai.ai.dto.AiAnalysisRequest;
 import com.mihir.springsightai.ai.dto.AiAnalysisResponse;
+import com.mihir.springsightai.ai.dto.ChatAssistantRequest;
+import com.mihir.springsightai.ai.dto.ChatAssistantResponse;
 import com.mihir.springsightai.ai.service.AiOrchestrationService;
+import com.mihir.springsightai.ai.service.ChatAssistantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AiController {
 
     private final AiOrchestrationService aiOrchestrationService;
+    private final ChatAssistantService chatAssistantService;
 
     /**
      * Performs AI Root Cause Analysis on summarized log data.
@@ -47,5 +51,11 @@ public class AiController {
                 response.getSeverity(), response.getConfidence());
 
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/chat")
+    @Operation(summary = "Ask the Gemini-powered SpringSight support assistant")
+    public ResponseEntity<ChatAssistantResponse> chat(@Valid @RequestBody ChatAssistantRequest request) {
+        return ResponseEntity.ok(chatAssistantService.reply(request));
     }
 }

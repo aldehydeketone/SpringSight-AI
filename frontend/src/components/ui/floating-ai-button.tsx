@@ -14,12 +14,15 @@ const INITIAL_MESSAGES: ChatMessage[] = [
 export const FloatingAIButton: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
 
-  const handleSendMessage = async (message: string) => {
+  const handleSendMessage = async (
+    message: string,
+    history: Array<Pick<ChatMessage, "sender" | "content">>,
+  ) => {
     try {
-      const response = await AiService.askAssistant(message);
+      const response = await AiService.askAssistant(message, history);
       return response;
-    } catch (err) {
-      throw new Error('An error occurred while getting the response.');
+    } catch {
+      return 'I could not reach the AI service just now. Please try again in a moment.';
     }
   };
 
