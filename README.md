@@ -99,6 +99,15 @@ SpringSight-AI
 ├── .agents/
 │   └── skills/                   # Project-local Archify skills
 ├── docs/
+│   ├── diagnostics/              # Captured command output and error notes
+│   │   ├── error.txt
+│   │   └── output.txt
+│   ├── project-notes/
+│   │   ├── codebase_memory.md
+│   │   ├── springsight_interview_questions.md
+│   │   ├── springsight_project_summary.md
+│   │   ├── summary.md
+│   │   └── Codebase Intelligence & Memory Generation Protocol.docx
 │   ├── uml/
 │   │   ├── springsight-ai-2-0-uml.svg
 │   │   ├── springsight-ai-2-0-uml.html
@@ -107,8 +116,10 @@ SpringSight-AI
 │   ├── architecture.svg          # Earlier system overview
 │   ├── architecture.html
 │   └── SpringSight_AI_*.docx     # PRD, architecture & technical docs
-├── Codebase Intelligence & Memory Generation Protocol.docx
-├── codebase_memory.md
+├── database/
+│   └── migrations/
+│       ├── migration_phase3.sql
+│       └── migration_phase6.sql
 ├── frontend/
 │   ├── e2e/                      # Playwright end-to-end specs
 │   ├── public/
@@ -140,13 +151,11 @@ SpringSight-AI
 ├── docker-compose.yml
 ├── pom.xml                       # Spring Boot backend
 ├── package.json                  # Shared Node.js dependencies
+├── package-lock.json
+├── skills-lock.json
 ├── frontend/package.json         # React + Vite app
-├── migration_phase*.sql
-├── springsight_interview_questions.md
-├── springsight_project_summary.md
-├── summary.md
 ├── mvnw / mvnw.cmd
-└── Readme.md
+└── README.md
 ```
 
 Generated folders such as `target/`, `node_modules/`, `uploads/` and local logs are omitted from this tree.
