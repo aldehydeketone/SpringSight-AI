@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "SpringSight AI 2.0 — Backend UML Class Diagram",
+    "output": "springsight-2.0-uml.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/aldehydeketone/SpringSight-AI.git",
+      "provider": "github",
+      "revision": "df68642a897cd9821ec5f183ef66c6dbf841a262"
+    }
+  },
+  "layout": { "mode": "grid", "gapX": 180, "gapY": 112, "typeW": 220, "typeMaxW": 300 },
+  "types": [
+    {
+      "id": "upload_controller", "label": "LogFileController", "kind": "class", "sublabel": "REST upload boundary",
+      "methods": [{ "name": "uploadLogFile", "parameters": "file: MultipartFile", "returns": "ResponseEntity<ApiResponse<LogFileResponse>>", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/log/controller/LogFileController.java", "line": 31 }, { "path": "src/main/java/com/mihir/springsightai/log/controller/LogFileController.java", "line": 42, "end_line": 57 }]
+    },
+    {
+      "id": "file_service", "label": "LogFileService", "kind": "class", "sublabel": "Validate, store, record",
+      "methods": [{ "name": "uploadLogFile", "parameters": "file: MultipartFile", "returns": "LogFileResponse", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/log/service/LogFileService.java", "line": 33 }, { "path": "src/main/java/com/mihir/springsightai/log/service/LogFileService.java", "line": 52, "end_line": 115 }]
+    },
+    {
+      "id": "file_repository", "label": "LogFileRepository", "kind": "interface", "sublabel": "Spring Data JPA",
+      "methods": [{ "name": "save", "parameters": "entity: LogFile", "returns": "LogFile", "visibility": "public" }, { "name": "findById", "parameters": "id: Long", "returns": "Optional<LogFile>", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/log/repository/LogFileRepository.java", "line": 13, "end_line": 17 }]
+    },
+    {
+      "id": "log_file", "label": "LogFile", "kind": "class", "sublabel": "Upload metadata; file bytes live on disk",
+      "attributes": [{ "name": "id", "type": "Long", "visibility": "private" }, { "name": "filePath", "type": "String", "visibility": "private" }, { "name": "uploadedByUserId", "type": "Long", "visibility": "private" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/log/entity/LogFile.java", "line": 11, "end_line": 17 }, { "path": "src/main/java/com/mihir/springsightai/log/entity/LogFile.java", "line": 22, "end_line": 54 }]
+    },
+    {
+      "id": "parse_controller", "label": "LogParseController", "kind": "class", "sublabel": "Parse endpoint",
+      "methods": [{ "name": "parseLogFile", "parameters": "id: Long", "returns": "ResponseEntity<ParseResponse>", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/log/controller/LogParseController.java", "line": 33, "end_line": 35 }, { "path": "src/main/java/com/mihir/springsightai/log/controller/LogParseController.java", "line": 47, "end_line": 53 }]
+    },
+    {
+      "id": "parser_service", "label": "LogParserService", "kind": "class", "sublabel": "Read lines, parse, batch save",
+      "methods": [{ "name": "parseLogFile", "parameters": "logFileId: Long", "returns": "ParseResponse", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/log/service/LogParserService.java", "line": 51, "end_line": 54 }, { "path": "src/main/java/com/mihir/springsightai/log/service/LogParserService.java", "line": 63, "end_line": 85 }]
+    },
+    {
+      "id": "parsed_repository", "label": "ParsedLogRepository", "kind": "interface", "sublabel": "Parsed entry queries and writes",
+      "methods": [{ "name": "findByLogFileId", "parameters": "logFileId: Long", "returns": "List<ParsedLog>", "visibility": "public" }, { "name": "saveAll", "parameters": "entries: Iterable<ParsedLog>", "returns": "List<ParsedLog>", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/log/repository/ParsedLogRepository.java", "line": 15, "end_line": 24 }]
+    },
+    {
+      "id": "parsed_log", "label": "ParsedLog", "kind": "class", "sublabel": "One structured log entry",
+      "attributes": [{ "name": "logFileId", "type": "Long", "visibility": "private" }, { "name": "logLevel", "type": "String", "visibility": "private" }, { "name": "rawExceptionBlock", "type": "String", "visibility": "private" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/log/entity/ParsedLog.java", "line": 11, "end_line": 20 }, { "path": "src/main/java/com/mihir/springsightai/log/entity/ParsedLog.java", "line": 27, "end_line": 69 }]
+    },
+    {
+      "id": "analysis_controller", "label": "LogAnalysisController", "kind": "class", "sublabel": "Analysis endpoint",
+      "methods": [{ "name": "getLogAnalysis", "parameters": "id: Long", "returns": "ResponseEntity<AnalysisResponse>", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/log/controller/LogAnalysisController.java", "line": 26, "end_line": 28 }, { "path": "src/main/java/com/mihir/springsightai/log/controller/LogAnalysisController.java", "line": 37, "end_line": 43 }]
+    },
+    {
+      "id": "analysis_service", "label": "LogAnalysisService", "kind": "class", "sublabel": "Aggregate parsed entries",
+      "methods": [{ "name": "analyzeLogs", "parameters": "fileId: Long", "returns": "AnalysisResponse", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/log/service/LogAnalysisService.java", "line": 35, "end_line": 38 }, { "path": "src/main/java/com/mihir/springsightai/log/service/LogAnalysisService.java", "line": 48, "end_line": 62 }]
+    },
+    {
+      "id": "ai_controller", "label": "AiController", "kind": "class", "sublabel": "AI request boundary",
+      "methods": [{ "name": "analyzeRootCause", "parameters": "request: AiAnalysisRequest", "returns": "ResponseEntity<AiAnalysisResponse>", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/ai/controller/AiController.java", "line": 31, "end_line": 34 }, { "path": "src/main/java/com/mihir/springsightai/ai/controller/AiController.java", "line": 43, "end_line": 53 }]
+    },
+    {
+      "id": "orchestration", "label": "AiOrchestrationService", "kind": "class", "sublabel": "Reuse report or run diagnosis",
+      "methods": [{ "name": "processRootCauseAnalysis", "parameters": "request: AiAnalysisRequest", "returns": "AiAnalysisResponse", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/ai/service/AiOrchestrationService.java", "line": 21, "end_line": 29 }, { "path": "src/main/java/com/mihir/springsightai/ai/service/AiOrchestrationService.java", "line": 50, "end_line": 69 }]
+    },
+    {
+      "id": "gemini_service", "label": "GeminiService", "kind": "class", "sublabel": "Build context and call Gemini",
+      "methods": [{ "name": "generateRootCauseAnalysis", "parameters": "request: AiAnalysisRequest", "returns": "AiAnalysisResponse", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/ai/service/GeminiService.java", "line": 122, "end_line": 135 }, { "path": "src/main/java/com/mihir/springsightai/ai/service/GeminiService.java", "line": 143, "end_line": 155 }]
+    },
+    {
+      "id": "report_service", "label": "AnalysisReportService", "kind": "class", "sublabel": "Persist diagnosis report",
+      "methods": [{ "name": "saveReport", "parameters": "request: AiAnalysisRequest, response: AiAnalysisResponse", "returns": "AnalysisReportResponse", "visibility": "public" }],
+      "sources": [{ "path": "src/main/java/com/mihir/springsightai/report/service/AnalysisReportService.java", "line": 25, "end_line": 31 }, { "path": "src/main/java/com/mihir/springsightai/report/service/AnalysisReportService.java", "line": 34, "end_line": 50 }]
+    }
+  ],
+  "relationships": [
+    { "id": "upload_delegates", "from": "upload_controller", "to": "file_service", "kind": "dependency", "label": "uploadLogFile", "citations": [{ "path": "src/main/java/com/mihir/springsightai/log/controller/LogFileController.java", "line": 42, "end_line": 50 }] },
+    { "id": "service_saves_metadata", "from": "file_service", "to": "file_repository", "kind": "dependency", "label": "save metadata", "citations": [{ "path": "src/main/java/com/mihir/springsightai/log/service/LogFileService.java", "line": 96, "end_line": 107 }] },
+    { "id": "repo_stores_file", "from": "file_repository", "to": "log_file", "kind": "dependency", "label": "JPA entity", "citations": [{ "path": "src/main/java/com/mihir/springsightai/log/repository/LogFileRepository.java", "line": 13, "end_line": 17 }] },
+    { "id": "parse_delegates", "from": "parse_controller", "to": "parser_service", "kind": "dependency", "label": "parseLogFile", "citations": [{ "path": "src/main/java/com/mihir/springsightai/log/controller/LogParseController.java", "line": 47, "end_line": 52 }] },
+    { "id": "parser_reads_metadata", "from": "parser_service", "to": "file_repository", "kind": "dependency", "label": "load file metadata", "citations": [{ "path": "src/main/java/com/mihir/springsightai/log/service/LogParserService.java", "line": 90, "end_line": 97 }] },
+    { "id": "parser_writes_entries", "from": "parser_service", "to": "parsed_repository", "kind": "dependency", "label": "batch save", "citations": [{ "path": "src/main/java/com/mihir/springsightai/log/service/LogParserService.java", "line": 161, "end_line": 165 }] },
+    { "id": "parsed_repo_entity", "from": "parsed_repository", "to": "parsed_log", "kind": "dependency", "label": "JPA entity", "citations": [{ "path": "src/main/java/com/mihir/springsightai/log/repository/ParsedLogRepository.java", "line": 15, "end_line": 24 }] },
+    { "id": "analysis_delegates", "from": "analysis_controller", "to": "analysis_service", "kind": "dependency", "label": "analyzeLogs", "citations": [{ "path": "src/main/java/com/mihir/springsightai/log/controller/LogAnalysisController.java", "line": 37, "end_line": 42 }] },
+    { "id": "analysis_reads_entries", "from": "analysis_service", "to": "parsed_repository", "kind": "dependency", "label": "aggregate parsed logs", "citations": [{ "path": "src/main/java/com/mihir/springsightai/log/service/LogAnalysisService.java", "line": 58, "end_line": 62 }] },
+    { "id": "ai_delegates", "from": "ai_controller", "to": "orchestration", "kind": "dependency", "label": "root cause request", "citations": [{ "path": "src/main/java/com/mihir/springsightai/ai/controller/AiController.java", "line": 43, "end_line": 53 }] },
+    { "id": "orchestrator_calls_gemini", "from": "orchestration", "to": "gemini_service", "kind": "dependency", "label": "when no saved report", "detail": "The service first checks for a reusable report; only the no-report branch invokes Gemini.", "citations": [{ "path": "src/main/java/com/mihir/springsightai/ai/service/AiOrchestrationService.java", "line": 50, "end_line": 67 }] },
+    { "id": "orchestrator_persists", "from": "orchestration", "to": "report_service", "kind": "dependency", "label": "save diagnosis", "citations": [{ "path": "src/main/java/com/mihir/springsightai/ai/service/AiOrchestrationService.java", "line": 63, "end_line": 69 }] }
+  ]
+}

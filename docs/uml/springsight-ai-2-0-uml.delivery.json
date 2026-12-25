@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "fdc9025b-4c59-418b-a896-4d5c31912f9e",
+  "status": "current",
+  "command": "deliver",
+  "type": "class",
+  "input": "C:\\Users\\ADMIN\\OneDrive\\Desktop\\SpringSight-AI\\docs\\springsight-2.0-uml.json",
+  "output": "C:\\Users\\ADMIN\\OneDrive\\Desktop\\SpringSight-AI\\docs\\uml\\springsight-ai-2-0-uml.html",
+  "specification": {
+    "sha256": "887967906942f0e858584008b86f1765465d5732a1552cbf6afa3dd02e6b1f1e",
+    "bytes": 11386
+  },
+  "artifact": {
+    "sha256": "14f0f6b4e54c221333fca0570f8e8439ecb52352933552ef71c27bda47b6a978",
+    "bytes": 1251513
+  }
+}

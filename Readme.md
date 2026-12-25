@@ -19,17 +19,17 @@
 
 ---
 
-## 🏛️ System Architecture
+## 🏛️ SpringSight AI 2.0 — UML Architecture
 
-> Designed in accordance with [**Archify**](https://github.com/tt-a1i/archify) visual architecture standards.
+The class diagram follows the main log-analysis path from upload and parsing through deterministic analysis, Gemini diagnosis, and report persistence. It shows the key Spring controllers, services, repositories, and JPA entities with source-backed relationships.
 
 <p align="center">
-  <a href="docs/architecture.html">
-    <img src="docs/architecture.svg" alt="SpringSight AI System Architecture (Archify)" width="100%" />
+  <a href="docs/uml/springsight-ai-2-0-uml.html">
+    <img src="docs/uml/springsight-ai-2-0-uml.svg" alt="SpringSight AI 2.0 UML class diagram generated with Archify" width="100%" />
   </a>
 </p>
 <p align="center">
-  <sub>👉 <i>Click the diagram or open <a href="docs/architecture.html"><code>docs/architecture.html</code></a> for the standalone vector viewer.</i></sub>
+  <sub>Generated with <a href="https://github.com/tt-a1i/archify">Archify</a>. <a href="docs/uml/springsight-ai-2-0-uml.html">Open the interactive UML diagram</a> or inspect its <a href="docs/springsight-2.0-uml.json">source specification</a>.</sub>
 </p>
 
 ---
@@ -97,8 +97,12 @@ SpringSight AI uses a **two-tier diagnostic pipeline**:
 ```text
 SpringSight-AI
 ├── docs/
-│   ├── architecture.svg          # Archify-compliant vector architecture diagram
-│   ├── architecture.html         # Interactive standalone diagram viewer
+│   ├── uml/
+│   │   ├── springsight-ai-2-0-uml.svg  # README UML image
+│   │   └── springsight-ai-2-0-uml.html # Interactive Archify diagram
+│   ├── springsight-2.0-uml.json  # Source-backed UML specification
+│   ├── architecture.svg          # Earlier system overview
+│   └── architecture.html         # Earlier interactive diagram
 │   └── MVP Technical Specification
 ├── src/
 │   ├── main/
