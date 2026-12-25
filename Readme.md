@@ -96,30 +96,60 @@ SpringSight AI uses a **two-tier diagnostic pipeline**:
 
 ```text
 SpringSight-AI
+├── .agents/
+│   └── skills/                   # Project-local Archify skills
 ├── docs/
 │   ├── uml/
-│   │   ├── springsight-ai-2-0-uml.svg  # README UML image
-│   │   └── springsight-ai-2-0-uml.html # Interactive Archify diagram
-│   ├── springsight-2.0-uml.json  # Source-backed UML specification
+│   │   ├── springsight-ai-2-0-uml.svg
+│   │   ├── springsight-ai-2-0-uml.html
+│   │   └── springsight-ai-2-0-uml.delivery.json
+│   ├── springsight-2.0-uml.json  # UML source specification
 │   ├── architecture.svg          # Earlier system overview
-│   └── architecture.html         # Earlier interactive diagram
-│   └── MVP Technical Specification
+│   ├── architecture.html
+│   └── SpringSight_AI_*.docx     # PRD, architecture & technical docs
+├── Codebase Intelligence & Memory Generation Protocol.docx
+├── codebase_memory.md
+├── frontend/
+│   ├── e2e/                      # Playwright end-to-end specs
+│   ├── public/
+│   └── src/
+│       ├── components/
+│       ├── layouts/
+│       ├── lib/
+│       ├── pages/
+│       ├── services/
+│       └── types/
+├── samples/                      # Sample Spring Boot log input
 ├── src/
 │   ├── main/
-│   │   ├── java/com/mihir/
-│   │   │   ├── auth/             # User auth, registration & JWT controllers
-│   │   │   ├── security/         # SecurityFilterChain & JWT Auth Filter
-│   │   │   ├── log/              # Ingestion, validation & parsing engine
-│   │   │   ├── classification/   # Deterministic Spring error rules
-│   │   │   ├── ai/               # Gemini 2.5 Flash client & prompt templates
-│   │   │   ├── cache/            # Redis configuration & rate limiting filters
-│   │   │   └── dashboard/        # Metrics aggregation & reporting
+│   │   ├── java/com/mihir/springsightai/
+│   │   │   ├── ai/               # Gemini analysis, context & chat
+│   │   │   ├── auth/             # Registration, login & user persistence
+│   │   │   ├── common/
+│   │   │   ├── config/
+│   │   │   ├── controller/
+│   │   │   ├── exception/
+│   │   │   ├── log/              # Upload, parsing, analysis & persistence
+│   │   │   ├── report/           # Report APIs, storage & PDF generation
+│   │   │   └── security/         # JWT, filters & rate limiting
 │   │   └── resources/
-│   │       └── application.properties
-│   └── test/
-├── pom.xml
-└── README.md
+│   │       ├── application.properties
+│   │       └── application-prod.properties
+│   └── test/java/com/mihir/springsightai/
+├── Dockerfile
+├── docker-compose.yml
+├── pom.xml                       # Spring Boot backend
+├── package.json                  # Shared Node.js dependencies
+├── frontend/package.json         # React + Vite app
+├── migration_phase*.sql
+├── springsight_interview_questions.md
+├── springsight_project_summary.md
+├── summary.md
+├── mvnw / mvnw.cmd
+└── Readme.md
 ```
+
+Generated folders such as `target/`, `node_modules/`, `uploads/` and local logs are omitted from this tree.
 
 ---
 
